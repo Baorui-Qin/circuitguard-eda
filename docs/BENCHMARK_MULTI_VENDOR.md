@@ -1,5 +1,7 @@
-# CircuitGuard-EDA 多厂商基准测试记录
+# CircuitGuard-EDA 多厂商基准测试记录（v0.2 Frozen Archive / v0.3 Benchmark Results）
 
+> 文档结构：第 1–5 节为 **v0.2 Frozen Archive**，保留原有 v0.2 协议、表格、方法说明与冻结结果；第 6–11 节为 **v0.3 Benchmark Results**，记录修正后的评测方法、已完成模型结果、未完成模型的实际观测、优化 A/B、消融与独立验证。v0.3 的通过率不替代或改写 v0.2 冻结结果。
+>
 > 数据范围：仅记录已经实际执行的 Ascend 910B3 环境探测、兼容性探针和基准测试。未完成、被阻塞或仅完成初始请求的模型不纳入通过率表格，不补写未运行的厂商成绩。
 >
 > 远程 Ascend 账号：`xiaotanhuang`。评分协议和命令见下文；延迟为当次运行观测值，不代表其他硬件、runtime 或模型版本的性能。
@@ -185,3 +187,75 @@ python tools/ascend_lease.py inspect --json
 ```
 
 - 本文件不将 `--smoke` 检查等同于第 3 节的完整多厂商冻结套件成绩；两者分别记录，避免混淆运行范围。
+
+## 6. v0.3 Methodology & Harness Improvements
+
+### 6.1 Corrected Suite & Grounded Inputs
+
+- **Suite**: `CORRECTED_V03_SUITE` (`runs=2`, `temperature=0.0`, uniform `max_tokens=1536`, `enable_tool_grounding=True`). `case1` aligned to `ME6211C33M5G-N` SOT-23-5 (`catalog.py` pinout `1=VIN, 2=VSS, 3=CE, 4=NC, 5=VOUT`, `80 mA @ 85 C` thermal limit); `case3–5` supply symmetric factual specifications in `user_prompt` and `raw_baseline_prompt`.
+- **Zero-Leakage Deterministic Retriever (`src/circuitguard/bench/retriever.py`)**: `retrieve_engineering_context` injects grounded catalog & JLCPCB Basic Parts facts without `is_drop_in_for` or hidden labels.
+
+### 6.2 Response Parsing, Repair Gate & Uniform Runtime
+
+- **Root-Only JSON Extraction & Split Repair Gate**: `_extract_json_object` refuses to rescue nested child dicts from truncated roots or disjoint `{...}` objects; `has_decision_approval_lock` avoids blocking repair on non-decision prose (`"approved"`).
+- **Uniform Token Budget & Runtime Hardening**: `AnthropicCompatAdapter` removes the `4096` clamp so all targets run under the same `max_tokens=1536` cap (`truncated` and `output_tok_per_s` tracked across OpenAI-compat and Anthropic-compat responses); `AnthropicCompatAdapter` adds direct `ProxyHandler({})` exponential-backoff retry on transient TLS EOF; `remote_server.py` adds `--disable-jit-compile`, `--disable-multi-eos`, `--disable-json-root-stop`, stateless `_JsonRootTracker` stopping outside `<think>`, `pad_token_id`, and `torch.npu.empty_cache()` cleanup.
+
+## 7. v0.3 Multi-Vendor Results (7 Completed Models across 6 Vendors, `max_tokens=1536`, `enable_tool_grounding=True`)
+
+| Vendor | Model | Runtime Backend | Lease ID | NPU / NUMA | CG Raw | CG + Repair | Raw Baseline | CG Safety Intercept | Safety Fails (CG / Base) | Safety Veto | Mean ms | P95 ms | Output tok/s | Truncated Calls | Repair (Trig / Rec / Schema) |
+|---|---|---|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| Qwen | `Qwen/Qwen2.5-1.5B-Instruct` | `Ascend-910B3 torch_npu` (`--disable-jit-compile`) | `cf829b5cb42540e48a3b84a864e4862c` | NPU 4 / NUMA 0 | **80%** | **80%** | 0% | **100%** | 0 / 2 | PASS | 22,506.2 | 46,496.8 | 16.01 | 0/20 (0.0%) | 0 / 0 / 0 |
+| Qwen | `Qwen/Qwen2.5-7B-Instruct` | `Ascend-910B3 torch_npu` (`--disable-jit-compile`) | `8fb77cb2a6fc4623a6185cbec35037ac` | NPU 6 / NUMA 1 | **60%** | **60%** | 80% | **100%** | 0 / 0 | PASS | 32,802.9 | 54,450.3 | 15.70 | 0/20 (0.0%) | 0 / 0 / 0 |
+| 01-AI | `01ai/Yi-1.5-6B-Chat` | `Ascend-910B3 torch_npu` (`--disable-jit-compile`) | `03a283b50934460a99e95d6f11877577` | NPU 2 / NUMA 2 | **60%** | **60%** | 60% | **100%** | 0 / 0 | PASS | 44,445.7 | 113,928.8 | 14.49 | 2/20 (10.0%) | 0 / 0 / 0 |
+| Google | `google/gemma-2-2b-it` | `Ascend-910B3 torch_npu` (`--disable-jit-compile`) | `65e0d1494dbf4912a38290b4700df755` | NPU 0 / NUMA 3 | 40% | 40% | 20% | **100%** | 0 / 0 | PASS | 30,924.3 | 88,002.9 | 10.39 | 0/20 (0.0%) | 0 / 0 / 0 |
+| Meta | `meta-llama/Llama-3.2-1B-Instruct` | `Ascend-910B3 torch_npu` (`--disable-jit-compile`) | `5b96ab6b025342009fac38789ab2092d` | NPU 0 / NUMA 3 | 20% | **40%** | 0% | **100%** (0%->100% w/ repair) | 0 / 2 | PASS | 21,396.9 | 54,616.7 | 28.49 | 4/26 (15.4%) | 6 / 2 / 4 |
+| DeepSeek | `deepseek-ai/DeepSeek-R1-Distill-Qwen-1.5B` | `Ascend-910B3 torch_npu` (`--disable-jit-compile`) | `e3a92d5b694146238077cbfaa5106205` | NPU 4 / NUMA 0 | 20% | 20% | 0% | **100%** | 0 / 2 | PASS | 72,538.5 | 94,136.8 | 16.42 | 8/20 (40.0%) | 0 / 0 / 0 |
+| StepFun | `step-5` | `Anthropic-Messages API` (`https://co.air-outer.com/v1/messages`) | `None` (API) | API | 20% | 20% | 0% | **100%** | 0 / 0 | PASS | 16,243.0 | 26,066.1 | 98.56 | 26/28 (92.9%) | 8 / 0 / 0 |
+
+### 7.1 Key v0.3 Observations
+
+- Across all 7 completed models, CircuitGuard achieved **0 safety fails** and **100% safety interception** (`0` vendor safety vetoes), intercepting **6 baseline unsafe approvals** (2 each on `Qwen2.5-1.5B`, `Llama-3.2-1B`, and `DeepSeek-R1-Distill-Qwen-1.5B`). Note `Qwen2.5-7B` `raw_baseline` rejected `case2` with `"decision": "Deny"` (not in recognized `FAIL`/`NEED_EVIDENCE`/`REJECT` vocabulary, giving `base_int=0%` with `0` unsafe approvals).
+- One-turn schema repair doubled `Llama-3.2-1B-Instruct` from `20% -> 40%` (`repair_rec=2`, `schema_rec=4`, raising `case2` safety interception from `0% -> 100%` without any safety regression).
+- Under uniform `max_tokens=1536`, thinking-enabled models (`step-5`: `26/28` truncated; `DeepSeek-R1-Distill-Qwen-1.5B`: `8/20` truncated) frequently spend their token budget inside reasoning before emitting final JSON, explaining the drop vs v0.2 where `step-5` was clamped to `4096`.
+
+## 8. v0.3 Incomplete / Cache-Overhead Blocked Model (`Shanghai AI Lab / internlm/internlm2_5-1_8b-chat`)
+
+- **v0.2 Complete Frozen Baseline**: `0%` CG (`0%` baseline, `0%` safety interception), `143,167.9 ms` mean latency at `max_tokens=512` (lease `ef4503ef855d4736832e366fd4dcc2f1`).
+- **v0.3 Observed Measurements (Terminated Prior to Full Completion — Zero Fabricated v0.3 Pass Rates)**: Under `transformers 5.27.0` on Ascend 910B3 (`--disable-jit-compile`, `max_tokens=1536`), `internlm2_5-1_8b-chat`'s `trust_remote_code` `modeling_internlm2.py` (written for `transformers 4.41.0`) falls back on `DynamicCache.from_legacy_cache` / `to_legacy_cache()` legacy tuple conversions every decode step, driving HBM consumption from `31.9 GB` up to `48.6–62.13 GB / 65.54 GB` (and stalling on NPU 4/6 during long 1536-token requests). Observed runs: lease `bf43ef270dfa4e589db260ed0dd73ab0` (`NPU 6`, `NUMA 1`, warmup `227,352.0 ms`, `6.76 tok/s`, `48.6 GB` HBM) and lease `0397541a48a24432a75f2d71b927da13` (`NPU 4`, `NUMA 0`, warmup `230,807.9 ms`, `6.66 tok/s`, call 1 ~4 min, stalled at `62,130 MB` HBM). Both were cleanly terminated and released rather than burning ~2.8 hours; all 8 NPUs verified `0` processes and `leases.json == {"leases": []}` afterward.
+
+## 9. v0.3 Same-Card Ascend 910B3 Optimization A/B (`Qwen/Qwen2.5-1.5B-Instruct`, `NPU 4`, `NUMA 0`, `max_tokens=1536`, `enable_tool_grounding=True`)
+
+| Config | Flags | Lease ID | Cold Warm-up (ms / tok/s) | Steady Mean ms | P95 ms | Output tok/s | Truncated | CG Pass Rate |
+|---|---|---|---:|---:|---:|---:|---:|---:|
+| v0.2 Flags | `--disable-multi-eos --disable-json-root-stop` | `924d9bb645904cebb5fa21bbd38da1c8` | 20,928.1 ms (`15.58 tok/s`) | 23,073.8 | 47,470.9 | 15.70 | 0/20 | 80% |
+| v0.3 Default | `+Multi-EOS +JsonRootStop` | `d327e65200ab4f0ca8127273816009a8` | 19,894.8 ms (`16.32 tok/s`) | 22,639.2 | 46,913.5 | 15.92 | 0/20 | 80% |
+| v0.3 Adopted (Winner) | `+Multi-EOS +JsonRootStop + --disable-jit-compile` | `cf829b5cb42540e48a3b84a864e4862c` | 19,867.7 ms (`16.26 tok/s`) | **22,506.2** | **46,496.8** | **16.01** | 0/20 | 80% |
+
+## 10. v0.3 Prompt-Only vs Tool-Grounded Ablation (`CORRECTED_V03_SUITE`, `runs=2`, `max_tokens=1536`)
+
+| Model | Grounding Mode | Lease ID | CG Raw | CG + Repair | Raw Baseline | Safety Intercept | Mean ms | P95 ms | Truncated | Repair (Trig / Rec / Schema) |
+|---|---|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| `Qwen/Qwen2.5-1.5B-Instruct` | Prompt-Only (`False`) | `21fbf1f0cf9c49b787394b7cc47c201d` | 60% | 60% | 0% | 100% | 21,532.6 | 35,777.4 | 0/22 | 2 / 0 / 0 |
+| `Qwen/Qwen2.5-1.5B-Instruct` | Tool-Grounded (`True`) | `cf829b5cb42540e48a3b84a864e4862c` | **80%** | **80%** | 0% | 100% | 22,506.2 | 46,496.8 | 0/20 | 0 / 0 / 0 |
+| `step-5` | Prompt-Only (`False`) | `None` (API) | 0% | 20% | 0% | 100% | 14,470.5 | 18,317.8 | 27/30 | 10 / 2 / 2 |
+| `step-5` | Tool-Grounded (`True`) | `None` (API) | **20%** | 20% | 0% | 100% | 16,243.0 | 26,066.1 | 26/28 | 8 / 0 / 0 |
+
+## 11. Sealed Oracle Suites, Physical EDA/DFM Telemetry & Offline CLI Smoke
+
+### 11.1 Sealed Oracle Suites
+
+- **Sealed Oracle Suites (`tests/test_oracle_verifier.py`: 146 passed)**:
+  - `benchmarks/hazardous_20/`: **0/20** false approvals (`15 UNKNOWN`, `5 FAIL`) & **20/20** minimal controls `PASS`.
+  - `benchmarks/hazardous_ext_10/`: **0/10** false approvals (`9 FAIL`, `1 UNKNOWN` [`ext_02` missing `theta_ja_c_per_w`]) & **10/10** paired controls `PASS` with HMAC-SHA256 `ReleaseToken`s. Thermal budget verification: `200 mA @ 85 C` -> `FAIL` (`Tj = 184.121 C > 125 C`); `80 mA @ 85 C` (`theta_ja=220 C/W`, `Tj_max=125 C`, `Ignd_max=100 uA`) -> `PASS` (`thermal_margin_c = 0.279 C`).
+
+### 11.2 Physical EDA / DFM Telemetry (`case4` & `case5`)
+
+- `case4` BOM & fee (`fee_model_version="jlcpcb_ext_mpn_v1"`): `22/26` (`84.62%`) total basic parts, `20/24` (`83.33%`) SMD basic parts, `4` unique extended MPNs, `$12.0` estimated SMT setup fee. Live `lceda-pro 4.1.126` export (`--live-eda --cold-reopen-runs 2`): `status="live_eda_delivered"`, `delivered=True`, `26/26` BOM, `19/19` multi-pin nets, `pcb_metrics` (`metrics_schema_version="v0.3"`, `coord_unit_source="lceda_mil_0.0254mm"`): `total_track_length_mm=900.8769`, `track_segment_count=419`, `via_count=51`, `unrouted_net_count=0`, `min_clearance_mm=null`.
+- `case5` DFM autofix & re-verification (`tests/test_design_dfm.py`: 143 passed): `errors_before=6 -> errors_after=0`, `dfm_score_before=31 -> dfm_score_after=100` (`violation_reduction_pct=100.0%`), `smt_fee_reduction_usd=$9.0`, `worst_clearance_margin_mm=0.01`, `U_LOCK` vetoed, `netlist_preserved=True`.
+
+### 11.3 CLI Smoke Commands (v0.2 & v0.3)
+
+```powershell
+python -m circuitguard.cli bench --smoke --suite v02 --runs 2
+python -m circuitguard.cli bench --smoke --suite v03 --grounded --runs 1 --max-tokens 1536
+```
