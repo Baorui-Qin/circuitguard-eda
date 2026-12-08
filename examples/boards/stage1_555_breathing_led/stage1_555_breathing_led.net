@@ -1,0 +1,1488 @@
+PROTEL NETLIST 2.0
+[
+DESIGNATOR
+J1
+FOOTPRINT
+TYPE-C-SMD_TYPE-C-6P_1
+PARTTYPE
+TYPE-C 6P
+DESCRIPTION
+连接器类型:Type-C;协议标准:-;公母:母;安装方式:卧贴;触点数量:6P;端口数量:1;额定电流 - 电源:3A;工作温度:-30℃~+85℃;
+Component Kind
+Standard
+Add into BOM
+yes
+Convert to PCB
+yes
+Device
+TYPE-C 6P
+PCB Layer
+Default
+Symbol
+TYPE-C 6P
+Designator
+J1
+Unique ID
+gge1
+LCSC Part Name
+Type-C 母 卧贴
+Supplier Part
+C456012
+Manufacturer
+SHOU HAN(首韩)
+Manufacturer Part
+TYPE-C 6P
+Supplier Footprint
+SMD
+JLCPCB Part Class
+Extended Part
+Datasheet
+https://item.szlcsc.com/datasheet/TYPE-C%25206P/458819.html
+Supplier
+LCSC
+3D Model Title
+TYPE-C-SMD_6P-L8.9-W6.8-H3.2-P1.00
+Connector Type
+Type-C
+Protocol Standard
+-
+Gender
+母
+Mounting Type
+卧贴
+Number of Contacts
+6P
+Number of Ports
+1
+Current Rating-Power
+3A
+Voltage Rating
+5V
+Connect-Disconnect Life
+3千次
+Supplementary Features
+-
+Center Height
+-
+Length
+6.8mm
+Detection color
+黑色
+Operating Temperature
+-30℃~+85℃
+Name
+TYPE-C 6P
+Description
+连接器类型:Type-C;协议标准:-;公母:母;安装方式:卧贴;触点数量:6P;端口数量:1;额定电流 - 电源:3A;工作温度:-30℃~+85℃;
+Reuse Block
+
+Group ID
+
+Channel ID
+
+
+*
+]
+[
+DESIGNATOR
+R1
+FOOTPRINT
+R0603
+PARTTYPE
+0603WAF5101T5E
+DESCRIPTION
+电阻类型:厚膜电阻;阻值:5.1kΩ;精度:±1%;功率:100mW;工作电压:75V;温度系数:±100ppm/℃;
+Component Kind
+Standard
+Add into BOM
+yes
+Convert to PCB
+yes
+Device
+0603WAF5101T5E
+PCB Layer
+Default
+Symbol
+0603WAF5101T5E
+Designator
+R1
+Unique ID
+gge2
+LCSC Part Name
+厚膜电阻 5.1kΩ ±1%
+Supplier Part
+C23186
+Manufacturer
+UNI-ROYAL(厚声)
+Manufacturer Part
+0603WAF5101T5E
+Supplier Footprint
+0603
+JLCPCB Part Class
+Basic Part
+Datasheet
+https://item.szlcsc.com/datasheet/0603WAF5101T5E/23913.html
+Supplier
+LCSC
+3D Model Title
+R0603
+Type
+厚膜电阻
+Value
+5.1kΩ
+Tolerance
+±1%
+Power(Watts)
+100mW
+Voltage-Supply(Max)
+75V
+Temperature Coefficient
+±100ppm/℃
+Operating Temperature
+-55℃~+155℃
+Name
+5.1kΩ
+Description
+电阻类型:厚膜电阻;阻值:5.1kΩ;精度:±1%;功率:100mW;工作电压:75V;温度系数:±100ppm/℃;
+Reuse Block
+
+Group ID
+
+Channel ID
+
+
+*
+]
+[
+DESIGNATOR
+R2
+FOOTPRINT
+R0603
+PARTTYPE
+0603WAF5101T5E
+DESCRIPTION
+电阻类型:厚膜电阻;阻值:5.1kΩ;精度:±1%;功率:100mW;工作电压:75V;温度系数:±100ppm/℃;
+Component Kind
+Standard
+Add into BOM
+yes
+Convert to PCB
+yes
+Device
+0603WAF5101T5E
+PCB Layer
+Default
+Symbol
+0603WAF5101T5E
+Designator
+R2
+Unique ID
+gge3
+LCSC Part Name
+厚膜电阻 5.1kΩ ±1%
+Supplier Part
+C23186
+Manufacturer
+UNI-ROYAL(厚声)
+Manufacturer Part
+0603WAF5101T5E
+Supplier Footprint
+0603
+JLCPCB Part Class
+Basic Part
+Datasheet
+https://item.szlcsc.com/datasheet/0603WAF5101T5E/23913.html
+Supplier
+LCSC
+3D Model Title
+R0603
+Type
+厚膜电阻
+Value
+5.1kΩ
+Tolerance
+±1%
+Power(Watts)
+100mW
+Voltage-Supply(Max)
+75V
+Temperature Coefficient
+±100ppm/℃
+Operating Temperature
+-55℃~+155℃
+Name
+5.1kΩ
+Description
+电阻类型:厚膜电阻;阻值:5.1kΩ;精度:±1%;功率:100mW;工作电压:75V;温度系数:±100ppm/℃;
+Reuse Block
+
+Group ID
+
+Channel ID
+
+
+*
+]
+[
+DESIGNATOR
+C1
+FOOTPRINT
+C0805
+PARTTYPE
+CL21A106KAYNNNE_C15850
+DESCRIPTION
+容值:10uF;精度:±10%;额定电压:25V;温度系数:X5R;
+Component Kind
+Standard
+Add into BOM
+yes
+Convert to PCB
+yes
+Device
+CL21A106KAYNNNE_C15850
+PCB Layer
+Default
+Symbol
+CL21A106KAYNNNE
+Designator
+C1
+Unique ID
+gge4
+LCSC Part Name
+10uF ±10% 25V
+Supplier Part
+C15850
+Manufacturer
+SAMSUNG(三星)
+Manufacturer Part
+CL21A106KAYNNNE
+Supplier Footprint
+0805
+JLCPCB Part Class
+Basic Part
+Datasheet
+https://item.szlcsc.com/datasheet/CL21A106KAYNNNE/16532.html
+Supplier
+LCSC
+3D Model Title
+C0805_L2.0-W1.3-H1.3
+Value
+10uF
+Tolerance
+±10%
+Voltage Rating
+25V
+Temperature Coefficient
+X5R
+Name
+10uF
+Description
+容值:10uF;精度:±10%;额定电压:25V;温度系数:X5R;
+Reuse Block
+
+Group ID
+
+Channel ID
+
+
+*
+]
+[
+DESIGNATOR
+U1
+FOOTPRINT
+ESOP-8_L4.9-W3.9-P1.27-LS6.0-BL-EP
+PARTTYPE
+TP4056-42-ESOP8
+DESCRIPTION
+工作电压:4V~8V;最大充电电流:1A;电池类型:锂电池;电池节数:1;
+Component Kind
+Standard
+Add into BOM
+yes
+Convert to PCB
+yes
+Device
+TP4056-42-ESOP8
+PCB Layer
+Default
+Symbol
+TP4056
+Designator
+U1
+Unique ID
+gge5
+LCSC Part Name
+1A线性锂离子电池充电器
+Supplier Part
+C16581
+Manufacturer
+TOPPOWER(南京拓微)
+Manufacturer Part
+TP4056-42-ESOP8
+Supplier Footprint
+ESOP-8
+JLCPCB Part Class
+Extended Part
+Datasheet
+https://item.szlcsc.com/datasheet/TP4056-42-ESOP8/17264.html
+Supplier
+LCSC
+3D Model Title
+ESOP-8_L4.9-W3.9-H1.6-LS6.0-P1.27
+The Chip Type
+充电芯片
+Voltage - Supply
+4V~8V
+Charge Current - Max
+1A
+Charging Saturation Voltage
+4.2V
+End-Off Voltage
+-
+Type of Battery
+锂电池
+Number of Cells
+1
+Operating Temperature
+-40℃~+85℃
+Battery Temperature Detection
+支持
+0V Battery Charge
+-
+Supply Current (Iq)
+2uA
+Balance Current
+-
+Interface
+-
+Features
+恒压充电；恒流充电；自动再充电；充电终止；软启动；可编程充电电流；欠压锁定；涓流充电
+Name
+TP4056-42-ESOP8
+Description
+工作电压:4V~8V;最大充电电流:1A;电池类型:锂电池;电池节数:1;
+Reuse Block
+
+Group ID
+
+Channel ID
+
+
+*
+]
+[
+DESIGNATOR
+R3
+FOOTPRINT
+R0603
+PARTTYPE
+0603WAF2001T5E
+DESCRIPTION
+电阻类型:厚膜电阻;阻值:2kΩ;精度:±1%;功率:100mW;工作电压:75V;温度系数:±100ppm/℃;
+Component Kind
+Standard
+Add into BOM
+yes
+Convert to PCB
+yes
+Device
+0603WAF2001T5E
+PCB Layer
+Default
+Symbol
+0603WAF2001T5E
+Designator
+R3
+Unique ID
+gge6
+LCSC Part Name
+厚膜电阻 2kΩ ±1%
+Supplier Part
+C22975
+Manufacturer
+UNI-ROYAL(厚声)
+Manufacturer Part
+0603WAF2001T5E
+Supplier Footprint
+0603
+JLCPCB Part Class
+Basic Part
+Datasheet
+https://item.szlcsc.com/datasheet/0603WAF2001T5E/23702.html
+Supplier
+LCSC
+3D Model Title
+R0603
+Type
+厚膜电阻
+Value
+2kΩ
+Tolerance
+±1%
+Power(Watts)
+100mW
+Voltage-Supply(Max)
+75V
+Temperature Coefficient
+±100ppm/℃
+Operating Temperature
+-55℃~+155℃
+Name
+2kΩ
+Description
+电阻类型:厚膜电阻;阻值:2kΩ;精度:±1%;功率:100mW;工作电压:75V;温度系数:±100ppm/℃;
+Reuse Block
+
+Group ID
+
+Channel ID
+
+
+*
+]
+[
+DESIGNATOR
+R4
+FOOTPRINT
+R0603
+PARTTYPE
+0603WAF1001T5E
+DESCRIPTION
+电阻类型:厚膜电阻;阻值:1kΩ;精度:±1%;功率:100mW;工作电压:75V;温度系数:±100ppm/℃;
+Component Kind
+Standard
+Add into BOM
+yes
+Convert to PCB
+yes
+Device
+0603WAF1001T5E
+PCB Layer
+Default
+Symbol
+0603WAF1001T5E
+Designator
+R4
+Unique ID
+gge7
+LCSC Part Name
+1kΩ ±1% 100mW 厚膜电阻
+Supplier Part
+C21190
+Manufacturer
+UNI-ROYAL(厚声)
+Manufacturer Part
+0603WAF1001T5E
+Supplier Footprint
+0603
+JLCPCB Part Class
+Basic Part
+Datasheet
+https://item.szlcsc.com/datasheet/0603WAF1001T5E/21904.html
+Supplier
+LCSC
+3D Model Title
+R0603
+Type
+厚膜电阻
+Value
+1kΩ
+Tolerance
+±1%
+Power(Watts)
+100mW
+Voltage-Supply(Max)
+75V
+Temperature Coefficient
+±100ppm/℃
+Operating Temperature
+-55℃~+155℃
+Name
+1kΩ
+Description
+电阻类型:厚膜电阻;阻值:1kΩ;精度:±1%;功率:100mW;工作电压:75V;温度系数:±100ppm/℃;
+Reuse Block
+
+Group ID
+
+Channel ID
+
+
+*
+]
+[
+DESIGNATOR
+D1
+FOOTPRINT
+LED0603-RD
+PARTTYPE
+19-217/GHC-YR1S2/3T
+DESCRIPTION
+灯头类型:-;发光颜色:翠绿色;正向压降(Vf):3.3V;功率:110mW;测试电流:20mA;波长:520nm~535nm;二极管配置:独立二极管;透镜颜色:无色透明透镜;色温:-;发光强度:199mcd;发光角度:120°;载带方式:-;工作温度:-40℃~+85℃;
+Component Kind
+Standard
+Add into BOM
+yes
+Convert to PCB
+yes
+Device
+19-217/GHC-YR1S2/3T
+PCB Layer
+Default
+Name
+19-217/GHC-YR1S2/3T
+Designator
+D1
+Symbol
+19-217/GHC-YR1S2/3T
+Unique ID
+gge8
+LCSC Part Name
+翠绿 停产
+Supplier Part
+C72043
+Manufacturer
+EVERLIGHT(亿光)
+Manufacturer Part
+19-217/GHC-YR1S2/3T
+Supplier Footprint
+0603
+JLCPCB Part Class
+Extended Part
+Datasheet
+
+Supplier
+LCSC
+3D Model Title
+LED0603-RD
+Lamp Holder Type
+-
+Illumination Color
+翠绿色
+Voltage - Forward(Vf)
+3.3V
+Power(Watts)
+110mW
+Test Current
+20mA
+Wavelength - Dominant
+520nm~535nm
+Peak Wavelength
+518nm
+Diode Configuration
+独立二极管
+Lens Color
+无色透明透镜
+Color Temperature
+-
+Luminous Intensity
+199mcd
+Viewing Angle
+120°
+Mounting Style
+-
+Operating Temperature
+-40℃~+85℃
+Description
+灯头类型:-;发光颜色:翠绿色;正向压降(Vf):3.3V;功率:110mW;测试电流:20mA;波长:520nm~535nm;二极管配置:独立二极管;透镜颜色:无色透明透镜;色温:-;发光强度:199mcd;发光角度:120°;载带方式:-;工作温度:-40℃~+85℃;
+Reuse Block
+
+Group ID
+
+Channel ID
+
+
+*
+]
+[
+DESIGNATOR
+C2
+FOOTPRINT
+C0805
+PARTTYPE
+CL21A106KAYNNNE_C15850
+DESCRIPTION
+容值:10uF;精度:±10%;额定电压:25V;温度系数:X5R;
+Component Kind
+Standard
+Add into BOM
+yes
+Convert to PCB
+yes
+Device
+CL21A106KAYNNNE_C15850
+PCB Layer
+Default
+Symbol
+CL21A106KAYNNNE
+Designator
+C2
+Unique ID
+gge9
+LCSC Part Name
+10uF ±10% 25V
+Supplier Part
+C15850
+Manufacturer
+SAMSUNG(三星)
+Manufacturer Part
+CL21A106KAYNNNE
+Supplier Footprint
+0805
+JLCPCB Part Class
+Basic Part
+Datasheet
+https://item.szlcsc.com/datasheet/CL21A106KAYNNNE/16532.html
+Supplier
+LCSC
+3D Model Title
+C0805_L2.0-W1.3-H1.3
+Value
+10uF
+Tolerance
+±10%
+Voltage Rating
+25V
+Temperature Coefficient
+X5R
+Name
+10uF
+Description
+容值:10uF;精度:±10%;额定电压:25V;温度系数:X5R;
+Reuse Block
+
+Group ID
+
+Channel ID
+
+
+*
+]
+[
+DESIGNATOR
+J2
+FOOTPRINT
+CONN-TH_B2B-PH-K-S
+PARTTYPE
+B2B-PH-K-S(LF)(SN)
+DESCRIPTION
+插针结构:1x2P;间距:2mm;安装方式:直插;参考系列:PH;总PIN数:2P;排数:1;每排PIN数:2;行距:-;额定电流:2A;触头材质:黄铜;触头镀层:锡;工作温度:-25℃~+85℃;
+Component Kind
+Standard
+Add into BOM
+yes
+Convert to PCB
+yes
+Device
+B2B-PH-K-S(LF)(SN)
+PCB Layer
+Default
+Symbol
+B2B-PH-K-S(LF)(SN)
+Designator
+J2
+Unique ID
+gge10
+LCSC Part Name
+1x2P 间距:2mm 直插 系列:PH
+Supplier Part
+C131337
+Manufacturer
+JST
+Manufacturer Part
+B2B-PH-K-S(LF)(SN)
+Supplier Footprint
+插件,P=2mm
+JLCPCB Part Class
+Extended Part
+Datasheet
+https://item.szlcsc.com/datasheet/B2B-PH-K-S(LF)(SN)/142630.html
+Supplier
+LCSC
+3D Model Title
+CONN-TH_PH2.00-LI-2P
+Pins Structure
+1x2P
+Pitch
+2mm
+Mounting Type
+直插
+Reference Series
+PH
+Number of Pins
+2P
+Number of Rows
+1
+Number of PINs Per Row
+2
+Row Spacing
+-
+Current Rating
+2A
+Contact Material
+黄铜
+Contact Plating
+锡
+Operating Temperature
+-25℃~+85℃
+Voltage Rating
+100V
+Plastic Material
+PA66
+Flame Retardant Rating
+UL94V-0
+Supplementary Features
+打K脚
+Color
+白色
+Z-Height of the Board
+6mm
+X-Length of Bottom Edge on Board (Spacing Line)
+5.9mm
+Y-Width of Bottom Edge on Board
+4.5mm
+Name
+B2B-PH-K-S(LF)(SN)
+Description
+插针结构:1x2P;间距:2mm;安装方式:直插;参考系列:PH;总PIN数:2P;排数:1;每排PIN数:2;行距:-;额定电流:2A;触头材质:黄铜;触头镀层:锡;工作温度:-25℃~+85℃;
+Reuse Block
+
+Group ID
+
+Channel ID
+
+
+*
+]
+[
+DESIGNATOR
+U2
+FOOTPRINT
+DIP-8_L9.8-W6.6-P2.54-LS7.6-BL
+PARTTYPE
+NE555P
+DESCRIPTION
+这些器件是精密定时电路，能够产生精确的时间延迟或振荡。在延时或单稳态工作模式下，定时时间间隔由单个外部电阻和电容网络控制。在无稳态工作模式下，频率和占空比可通过两个外部电阻和一个外部电容分别控制
+Component Kind
+Standard
+Add into BOM
+yes
+Convert to PCB
+yes
+Device
+NE555P
+PCB Layer
+Default
+Symbol
+NE555P
+Designator
+U2
+Unique ID
+gge11
+LCSC Part Name
+555精密定时器
+Supplier Part
+C46749
+Manufacturer
+TI(德州仪器)
+Manufacturer Part
+NE555P
+Supplier Footprint
+DIP-8
+JLCPCB Part Class
+Extended Part
+Datasheet
+https://www.ti.com/cn/lit/ds/symlink/ne555.pdf
+Supplier
+LCSC
+3D Model Title
+DIP-8_L9.8-W6.6-H3.5-LS7.62-P2.54
+Timer Number
+1
+Voltage - Supply
+4.5V~16V
+Output Current
+200mA
+Supply Current
+2mA
+Operating Temperature
+0℃~+70℃
+Features
+占空比可调振荡；复位功能
+Name
+NE555P
+Description
+这些器件是精密定时电路，能够产生精确的时间延迟或振荡。在延时或单稳态工作模式下，定时时间间隔由单个外部电阻和电容网络控制。在无稳态工作模式下，频率和占空比可通过两个外部电阻和一个外部电容分别控制
+Reuse Block
+
+Group ID
+
+Channel ID
+
+
+*
+]
+[
+DESIGNATOR
+C3
+FOOTPRINT
+C0603
+PARTTYPE
+CC0603KRX7R9BB104
+DESCRIPTION
+容值:100nF;精度:±10%;额定电压:50V;温度系数:X7R;
+Component Kind
+Standard
+Add into BOM
+yes
+Convert to PCB
+yes
+Device
+CC0603KRX7R9BB104
+PCB Layer
+Default
+Name
+CC0603KRX7R9BB104
+Designator
+C3
+Symbol
+CC0603KRX7R9BB104
+Unique ID
+gge12
+LCSC Part Name
+100nF ±10% 50V
+Supplier Part
+C14663
+Manufacturer
+YAGEO(国巨)
+Manufacturer Part
+CC0603KRX7R9BB104
+Supplier Footprint
+0603
+JLCPCB Part Class
+Basic Part
+Datasheet
+https://item.szlcsc.com/datasheet/CC0603KRX7R9BB104/15331.html
+Supplier
+LCSC
+3D Model Title
+C0603_L1.6-W0.8-H0.8
+Value
+100nF
+Tolerance
+±10%
+Voltage Rating
+50V
+Temperature Coefficient
+X7R
+Description
+容值:100nF;精度:±10%;额定电压:50V;温度系数:X7R;
+Reuse Block
+
+Group ID
+
+Channel ID
+
+
+*
+]
+[
+DESIGNATOR
+C4
+FOOTPRINT
+C0603
+PARTTYPE
+CC0603KRX7R9BB104
+DESCRIPTION
+容值:100nF;精度:±10%;额定电压:50V;温度系数:X7R;
+Component Kind
+Standard
+Add into BOM
+yes
+Convert to PCB
+yes
+Device
+CC0603KRX7R9BB104
+PCB Layer
+Default
+Name
+CC0603KRX7R9BB104
+Designator
+C4
+Symbol
+CC0603KRX7R9BB104
+Unique ID
+gge13
+LCSC Part Name
+100nF ±10% 50V
+Supplier Part
+C14663
+Manufacturer
+YAGEO(国巨)
+Manufacturer Part
+CC0603KRX7R9BB104
+Supplier Footprint
+0603
+JLCPCB Part Class
+Basic Part
+Datasheet
+https://item.szlcsc.com/datasheet/CC0603KRX7R9BB104/15331.html
+Supplier
+LCSC
+3D Model Title
+C0603_L1.6-W0.8-H0.8
+Value
+100nF
+Tolerance
+±10%
+Voltage Rating
+50V
+Temperature Coefficient
+X7R
+Description
+容值:100nF;精度:±10%;额定电压:50V;温度系数:X7R;
+Reuse Block
+
+Group ID
+
+Channel ID
+
+
+*
+]
+[
+DESIGNATOR
+R5
+FOOTPRINT
+R0603
+PARTTYPE
+0603WAF1003T5E
+DESCRIPTION
+电阻类型:厚膜电阻;阻值:100kΩ;精度:±1%;功率:100mW;工作电压:75V;温度系数:±100ppm/℃;
+Component Kind
+Standard
+Add into BOM
+yes
+Convert to PCB
+yes
+Device
+0603WAF1003T5E
+PCB Layer
+Default
+Name
+0603WAF1003T5E
+Designator
+R5
+Symbol
+0603WAF1003T5E
+Unique ID
+gge14
+LCSC Part Name
+厚膜电阻 100kΩ ±1% 100mW
+Supplier Part
+C25803
+Manufacturer
+UNI-ROYAL(厚声)
+Manufacturer Part
+0603WAF1003T5E
+Supplier Footprint
+0603
+JLCPCB Part Class
+Basic Part
+Datasheet
+https://item.szlcsc.com/datasheet/0603WAF1003T5E/26546.html
+Supplier
+LCSC
+3D Model Title
+R0603
+Type
+厚膜电阻
+Value
+100kΩ
+Tolerance
+±1%
+Power(Watts)
+100mW
+Voltage-Supply(Max)
+75V
+Temperature Coefficient
+±100ppm/℃
+Operating Temperature
+-55℃~+155℃
+Description
+电阻类型:厚膜电阻;阻值:100kΩ;精度:±1%;功率:100mW;工作电压:75V;温度系数:±100ppm/℃;
+Reuse Block
+
+Group ID
+
+Channel ID
+
+
+*
+]
+[
+DESIGNATOR
+C5
+FOOTPRINT
+C0805
+PARTTYPE
+CL21A106KAYNNNE_C15850
+DESCRIPTION
+容值:10uF;精度:±10%;额定电压:25V;温度系数:X5R;
+Component Kind
+Standard
+Add into BOM
+yes
+Convert to PCB
+yes
+Device
+CL21A106KAYNNNE_C15850
+PCB Layer
+Default
+Symbol
+CL21A106KAYNNNE
+Designator
+C5
+Unique ID
+gge15
+LCSC Part Name
+10uF ±10% 25V
+Supplier Part
+C15850
+Manufacturer
+SAMSUNG(三星)
+Manufacturer Part
+CL21A106KAYNNNE
+Supplier Footprint
+0805
+JLCPCB Part Class
+Basic Part
+Datasheet
+https://item.szlcsc.com/datasheet/CL21A106KAYNNNE/16532.html
+Supplier
+LCSC
+3D Model Title
+C0805_L2.0-W1.3-H1.3
+Value
+10uF
+Tolerance
+±10%
+Voltage Rating
+25V
+Temperature Coefficient
+X5R
+Name
+10uF
+Description
+容值:10uF;精度:±10%;额定电压:25V;温度系数:X5R;
+Reuse Block
+
+Group ID
+
+Channel ID
+
+
+*
+]
+[
+DESIGNATOR
+R6
+FOOTPRINT
+R0603
+PARTTYPE
+0603WAF1002T5E
+DESCRIPTION
+电阻类型:厚膜电阻;阻值:10kΩ;精度:±1%;功率:100mW;工作电压:75V;温度系数:±100ppm/℃;
+Component Kind
+Standard
+Add into BOM
+yes
+Convert to PCB
+yes
+Device
+0603WAF1002T5E
+PCB Layer
+Default
+Symbol
+0603WAF1002T5E
+Designator
+R6
+Unique ID
+gge16
+LCSC Part Name
+厚膜电阻 10kΩ ±1% 100mW
+Supplier Part
+C25804
+Manufacturer
+UNI-ROYAL(厚声)
+Manufacturer Part
+0603WAF1002T5E
+Supplier Footprint
+0603
+JLCPCB Part Class
+Basic Part
+Datasheet
+https://item.szlcsc.com/datasheet/0603WAF1002T5E/26547.html
+Supplier
+LCSC
+3D Model Title
+R0603
+Type
+厚膜电阻
+Value
+10kΩ
+Tolerance
+±1%
+Power(Watts)
+100mW
+Voltage-Supply(Max)
+75V
+Temperature Coefficient
+±100ppm/℃
+Operating Temperature
+-55℃~+155℃
+Name
+10kΩ
+Description
+电阻类型:厚膜电阻;阻值:10kΩ;精度:±1%;功率:100mW;工作电压:75V;温度系数:±100ppm/℃;
+Reuse Block
+
+Group ID
+
+Channel ID
+
+
+*
+]
+[
+DESIGNATOR
+Q1
+FOOTPRINT
+SOT-23-3_L2.9-W1.3-P1.90-LS2.4-BR
+PARTTYPE
+MMBT3904(RANGE:100-300)
+DESCRIPTION
+晶体管类型:NPN;集电极电流(Ic):200mA;集射极击穿电压(Vceo):40V;耗散功率(Pd):200mW;直流电流增益(hFE):100;
+Component Kind
+Standard
+Add into BOM
+yes
+Convert to PCB
+yes
+Device
+MMBT3904(RANGE:100-300)
+PCB Layer
+Default
+Symbol
+MMBT3904
+Designator
+Q1
+Unique ID
+gge17
+LCSC Part Name
+hfe=100~300 NPN 电流:200mA 电压:40V
+Supplier Part
+C20526
+Manufacturer
+CJ(江苏长电/长晶)
+Manufacturer Part
+MMBT3904(RANGE:100-300)
+Supplier Footprint
+SOT-23
+JLCPCB Part Class
+Basic Part
+Datasheet
+https://item.szlcsc.com/datasheet/MMBT3904(RANGE%253A100-300)/21237.html
+Supplier
+LCSC
+3D Model Title
+SOT-23-3P_L2.9-W1.3-H1.0-LS2.4-P0.95
+type
+NPN
+Current - Collector(Ic)
+200mA
+Collector - Emitter Voltage VCEO
+40V
+Pd - Power Dissipation
+200mW
+DC Current Gain
+100
+Transition frequency(fT)
+300MHz
+Current - Collector Cutoff
+100nA
+Vce Saturation(VCE(sat))
+300mV
+Operating Temperature
+-55℃~+150℃
+Emitter-Base Voltage(Vebo)
+6V
+Number
+1个NPN
+Configuration
+独立式
+Name
+MMBT3904(RANGE:100-300)
+Description
+晶体管类型:NPN;集电极电流(Ic):200mA;集射极击穿电压(Vceo):40V;耗散功率(Pd):200mW;直流电流增益(hFE):100;
+Reuse Block
+
+Group ID
+
+Channel ID
+
+
+*
+]
+[
+DESIGNATOR
+R7
+FOOTPRINT
+R0603
+PARTTYPE
+0603WAF1001T5E
+DESCRIPTION
+电阻类型:厚膜电阻;阻值:1kΩ;精度:±1%;功率:100mW;工作电压:75V;温度系数:±100ppm/℃;
+Component Kind
+Standard
+Add into BOM
+yes
+Convert to PCB
+yes
+Device
+0603WAF1001T5E
+PCB Layer
+Default
+Symbol
+0603WAF1001T5E
+Designator
+R7
+Unique ID
+gge18
+LCSC Part Name
+1kΩ ±1% 100mW 厚膜电阻
+Supplier Part
+C21190
+Manufacturer
+UNI-ROYAL(厚声)
+Manufacturer Part
+0603WAF1001T5E
+Supplier Footprint
+0603
+JLCPCB Part Class
+Basic Part
+Datasheet
+https://item.szlcsc.com/datasheet/0603WAF1001T5E/21904.html
+Supplier
+LCSC
+3D Model Title
+R0603
+Type
+厚膜电阻
+Value
+1kΩ
+Tolerance
+±1%
+Power(Watts)
+100mW
+Voltage-Supply(Max)
+75V
+Temperature Coefficient
+±100ppm/℃
+Operating Temperature
+-55℃~+155℃
+Name
+1kΩ
+Description
+电阻类型:厚膜电阻;阻值:1kΩ;精度:±1%;功率:100mW;工作电压:75V;温度系数:±100ppm/℃;
+Reuse Block
+
+Group ID
+
+Channel ID
+
+
+*
+]
+[
+DESIGNATOR
+D2
+FOOTPRINT
+LED0603-RD
+PARTTYPE
+19-217/GHC-YR1S2/3T
+DESCRIPTION
+灯头类型:-;发光颜色:翠绿色;正向压降(Vf):3.3V;功率:110mW;测试电流:20mA;波长:520nm~535nm;二极管配置:独立二极管;透镜颜色:无色透明透镜;色温:-;发光强度:199mcd;发光角度:120°;载带方式:-;工作温度:-40℃~+85℃;
+Component Kind
+Standard
+Add into BOM
+yes
+Convert to PCB
+yes
+Device
+19-217/GHC-YR1S2/3T
+PCB Layer
+Default
+Name
+19-217/GHC-YR1S2/3T
+Designator
+D2
+Symbol
+19-217/GHC-YR1S2/3T
+Unique ID
+gge19
+LCSC Part Name
+翠绿 停产
+Supplier Part
+C72043
+Manufacturer
+EVERLIGHT(亿光)
+Manufacturer Part
+19-217/GHC-YR1S2/3T
+Supplier Footprint
+0603
+JLCPCB Part Class
+Extended Part
+Datasheet
+
+Supplier
+LCSC
+3D Model Title
+LED0603-RD
+Lamp Holder Type
+-
+Illumination Color
+翠绿色
+Voltage - Forward(Vf)
+3.3V
+Power(Watts)
+110mW
+Test Current
+20mA
+Wavelength - Dominant
+520nm~535nm
+Peak Wavelength
+518nm
+Diode Configuration
+独立二极管
+Lens Color
+无色透明透镜
+Color Temperature
+-
+Luminous Intensity
+199mcd
+Viewing Angle
+120°
+Mounting Style
+-
+Operating Temperature
+-40℃~+85℃
+Description
+灯头类型:-;发光颜色:翠绿色;正向压降(Vf):3.3V;功率:110mW;测试电流:20mA;波长:520nm~535nm;二极管配置:独立二极管;透镜颜色:无色透明透镜;色温:-;发光强度:199mcd;发光角度:120°;载带方式:-;工作温度:-40℃~+85℃;
+Reuse Block
+
+Group ID
+
+Channel ID
+
+
+*
+]
+(
+GND 
+J1-7 TYPE-C 6P-EH Passive 
+J1-A12 TYPE-C 6P-GND Passive 
+J1-B12 TYPE-C 6P-GND Passive 
+R1-2 0603WAF5101T5E-2 Input   
+R2-2 0603WAF5101T5E-2 Input   
+C1-2 CL21A106KAYNNNE_C15850-2 Passive 
+U1-1 TP4056-42-ESOP8-TEMP Passive 
+U1-3 TP4056-42-ESOP8-GND Passive 
+U1-9 TP4056-42-ESOP8-EP Passive 
+R3-2 0603WAF2001T5E-2 Input   
+C2-2 CL21A106KAYNNNE_C15850-2 Passive 
+J2-2 B2B-PH-K-S(LF)(SN)-2 Input   
+U2-1 NE555P-GND Passive 
+C3-2 CC0603KRX7R9BB104-2 Passive 
+C4-2 CC0603KRX7R9BB104-2 Passive 
+C5-2 CL21A106KAYNNNE_C15850-2 Passive 
+D2-1 19-217/GHC-YR1S2/3T-C Input   
+)
+(
+VBUS_5V 
+J1-A9 TYPE-C 6P-VBUS Passive 
+J1-B9 TYPE-C 6P-VBUS Passive 
+C1-1 CL21A106KAYNNNE_C15850-1 Passive 
+U1-4 TP4056-42-ESOP8-VCC Passive 
+U1-8 TP4056-42-ESOP8-CE Passive 
+D1-2 19-217/GHC-YR1S2/3T-A Input   
+U2-4 NE555P-RESET Passive 
+U2-8 NE555P-VCC Passive 
+C3-1 CC0603KRX7R9BB104-1 Passive 
+Q1-3 MMBT3904(RANGE:100-300)-C Passive 
+)
+(
+USB_CC1 
+J1-A5 TYPE-C 6P-CC1 Passive 
+R1-1 0603WAF5101T5E-1 Input   
+)
+(
+USB_CC2 
+J1-B5 TYPE-C 6P-CC2 Passive 
+R2-1 0603WAF5101T5E-1 Input   
+)
+(
+VBAT 
+U1-5 TP4056-42-ESOP8-BAT Passive 
+C2-1 CL21A106KAYNNNE_C15850-1 Passive 
+J2-1 B2B-PH-K-S(LF)(SN)-1 Input   
+)
+(
+TP_PROG 
+U1-2 TP4056-42-ESOP8-PROG Passive 
+R3-1 0603WAF2001T5E-1 Input   
+)
+(
+CHG_STAT 
+U1-7 TP4056-42-ESOP8-CHRG# Passive 
+R4-2 0603WAF1001T5E-2 Input   
+)
+(
+CHG_LED_K 
+R4-1 0603WAF1001T5E-1 Input   
+D1-1 19-217/GHC-YR1S2/3T-C Input   
+)
+(
+NE_TIM 
+U2-2 NE555P-TRIG Passive 
+U2-6 NE555P-THRES Passive 
+R5-2 0603WAF1003T5E-2 Input   
+C5-1 CL21A106KAYNNNE_C15850-1 Passive 
+R6-2 0603WAF1002T5E-2 Input   
+)
+(
+NE_OUT 
+U2-3 NE555P-OUT Passive 
+R5-1 0603WAF1003T5E-1 Input   
+)
+(
+NE_CONT 
+U2-5 NE555P-CONT Passive 
+C4-1 CC0603KRX7R9BB104-1 Passive 
+)
+(
+Q_BASE 
+R6-1 0603WAF1002T5E-1 Input   
+Q1-1 MMBT3904(RANGE:100-300)-B Passive 
+)
+(
+Q_EMIT 
+Q1-2 MMBT3904(RANGE:100-300)-E Passive 
+R7-2 0603WAF1001T5E-2 Input   
+)
+(
+LED_ANODE 
+R7-1 0603WAF1001T5E-1 Input   
+D2-2 19-217/GHC-YR1S2/3T-A Input   
+)

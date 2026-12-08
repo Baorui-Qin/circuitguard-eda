@@ -1,0 +1,256 @@
+{
+  "sch": {
+    "projFolder": "C:/Users/qbr/Documents/LCEDA-Pro/projects/stage1_555_breathing_led",
+    "pcbUuid": "842a966d6a1ec254",
+    "pageUuid": "c6e75c83ab5f16a5",
+    "schDrcStrict": false,
+    "schDrcCount": 1,
+    "schDrcErrors": [],
+    "schDrcWarnings": [
+      {
+        "type": "warn",
+        "rule": "ATTRMATCHCODE",
+        "primitives": [
+          {
+            "primitiveId": "fb7d4e17e189a685",
+            "sheet": "c6e75c83ab5f16a5",
+            "name": "C3($1I13)"
+          },
+          {
+            "primitiveId": "3e0be31c067e5d47",
+            "sheet": "c6e75c83ab5f16a5",
+            "name": "C4($1I14)"
+          },
+          {
+            "primitiveId": "ca00108b3cc8dcb2",
+            "sheet": "c6e75c83ab5f16a5",
+            "name": "R5($1I15)"
+          }
+        ]
+      }
+    ],
+    "componentCount": 19,
+    "netSnippet": " CC0603KRX7R9BB104-1 Passive \r\nQ1-3 MMBT3904(RANGE:100-300)-C Passive \r\n)\r\n(\r\nUSB_CC1 \r\nJ1-A5 TYPE-C 6P-CC1 Passive \r\nR1-1 0603WAF5101T5E-1 Input   \r\n)\r\n(\r\nUSB_CC2 \r\nJ1-B5 TYPE-C 6P-CC2 Passive \r\nR2-1 0603WAF5101T5E-1 Input   \r\n)\r\n(\r\nVBAT \r\nU1-5 TP4056-42-ESOP8-BAT Passive \r\nC2-1 CL21A106KAYNNNE_C15850-1 Passive \r\nJ2-1 B2B-PH-K-S(LF)(SN)-1 Input   \r\n)\r\n(\r\nTP_PROG \r\nU1-2 TP4056-42-ESOP8-PROG Passive \r\nR3-1 0603WAF2001T5E-1 Input   \r\n)\r\n(\r\nCHG_STAT \r\nU1-7 TP4056-42-ESOP8-CHRG# Passive \r\nR4-2 0603WAF1001T5E-2 Input   \r\n)\r\n(\r\nCHG_LED_K \r\nR4-1 0603WAF1001T5E-1 Input   \r\nD1-1 19-217/GHC-YR1S2/3T-C Input   \r\n)\r\n(\r\nNE_TIM \r\nU2-2 NE555P-TRIG Passive \r\nU2-6 NE555P-THRES Passive \r\nR5-2 0603WAF1003T5E-2 Input   \r\nC5-1 CL21A106KAYNNNE_C15850-1 Passive \r\nR6-2 0603WAF1002T5E-2 Input   \r\n)\r\n(\r\nNE_OUT \r\nU2-3 NE555P-OUT Passive \r\nR5-1 0603WAF1003T5E-1 Input   \r\n)\r\n(\r\nNE_CONT \r\nU2-5 NE555P-CONT Passive \r\nC4-1 CC0603KRX7R9BB104-1 Passive \r\n)\r\n(\r\nQ_BASE \r\nR6-1 0603WAF1002T5E-1 Input   \r\nQ1-1 MMBT3904(RANGE:100-300)-B Passive \r\n)\r\n(\r\nQ_EMIT \r\nQ1-2 MMBT3904(RANGE:100-300)-E Passive \r\nR7-2 0603WAF1001T5E-2 Input   \r\n)\r\n(\r\nLED_ANODE \r\nR7-1 0603WAF1001T5E-1 Input   \r\nD2-2 19-217/GHC-YR1S2/3T-A Input   \r\n)\r\n"
+  },
+  "pcb": {
+    "imported": true,
+    "pcbCompCount": 19,
+    "route": {
+      "jobId": "fe-auto-mxe7o0l6-18x227",
+      "status": {
+        "jobId": "fe-auto-mxe7o0l6-18x227",
+        "state": "completed",
+        "progress": 100,
+        "partial": false
+      },
+      "log": {
+        "logs": [
+          {
+            "at": 1796704831483,
+            "level": "info",
+            "message": "读取板模型 2%"
+          },
+          {
+            "at": 1796704831555,
+            "level": "info",
+            "message": "板模型就绪：2 层、60 焊盘、14 网络"
+          },
+          {
+            "at": 1796704831555,
+            "level": "info",
+            "message": "布线计算 10%"
+          },
+          {
+            "at": 1796704831579,
+            "level": "info",
+            "message": "布线计算 20%"
+          },
+          {
+            "at": 1796704833575,
+            "level": "info",
+            "message": "   0.2 grid 1250 x 844 pitch 1.9685 routing layers 1,2 nets 14 pairs 0 width tiers 10"
+          },
+          {
+            "at": 1796704833575,
+            "level": "info",
+            "message": "   0.2 auto-cal: mm->mil clr 5.9843/5.9843 neck 10 via 24.0158/12.0078 minPadGap 11.8 "
+          },
+          {
+            "at": 1796704833575,
+            "level": "info",
+            "message": "   0.2 existing copper kept: wires 0 skipped 0"
+          },
+          {
+            "at": 1796704833575,
+            "level": "info",
+            "message": "   0.2 sealed precheck: none (16ms)"
+          },
+          {
+            "at": 1796704833575,
+            "level": "info",
+            "message": "   0.2 thermal pad vias 0 reserved pin escapes 14"
+          },
+          {
+            "at": 1796704833575,
+            "level": "info",
+            "message": "   0.2 decoupling: bound 0 failed "
+          },
+          {
+            "at": 1796704833575,
+            "level": "info",
+            "message": "   0.3 local nets 3 failed "
+          },
+          {
+            "at": 1796704833575,
+            "level": "info",
+            "message": "   0.3 pairs done, edges 0 failed 0 pair states 0"
+          },
+          {
+            "at": 1796704833575,
+            "level": "info",
+            "message": "   2.0 net round 0 open -"
+          },
+          {
+            "at": 1796704833580,
+            "level": "info",
+            "message": "   2.0 segs 266 vias 11 len 13272 violations 0 open - planeOpen - expanded 1075041 -> routes.json"
+          },
+          {
+            "at": 1796704833580,
+            "level": "info",
+            "message": "布线算法已在 Worker 内完成，耗时 2025ms"
+          },
+          {
+            "at": 1796704833580,
+            "level": "info",
+            "message": "布线完成，共 10 条过程日志"
+          },
+          {
+            "at": 1796704833580,
+            "level": "info",
+            "message": "几何清洗 88%"
+          },
+          {
+            "at": 1796704833690,
+            "level": "info",
+            "message": "几何清洗：折叠极短段 0，合并共线段 52"
+          },
+          {
+            "at": 1796704833693,
+            "level": "info",
+            "message": "写回画布 92%"
+          },
+          {
+            "at": 1796704833694,
+            "level": "info",
+            "message": "写回-createVias 93%"
+          },
+          {
+            "at": 1796704833698,
+            "level": "info",
+            "message": "写回-createVias 93%"
+          },
+          {
+            "at": 1796704833737,
+            "level": "info",
+            "message": "写回-createLines 96%"
+          },
+          {
+            "at": 1796704833749,
+            "level": "info",
+            "message": "写回-createLines 96%"
+          },
+          {
+            "at": 1796704834127,
+            "level": "info",
+            "message": "写回-createLines 96%"
+          },
+          {
+            "at": 1796704834436,
+            "level": "info",
+            "message": "写回-createLines 97%"
+          },
+          {
+            "at": 1796704834715,
+            "level": "info",
+            "message": "写回-createLines 98%"
+          },
+          {
+            "at": 1796704834988,
+            "level": "info",
+            "message": "写回-createLines 99%"
+          },
+          {
+            "at": 1796704834993,
+            "level": "info",
+            "message": "写回-pour 99%"
+          },
+          {
+            "at": 1796704834997,
+            "level": "info",
+            "message": "写回-done 100%"
+          },
+          {
+            "at": 1796704835022,
+            "level": "info",
+            "message": "已写回：过孔 11、导线 202、新建铺铜 0、重建铺铜 0"
+          },
+          {
+            "at": 1796704835022,
+            "level": "info",
+            "message": "极速引擎布线完成"
+          }
+        ],
+        "result": null,
+        "progress": {
+          "progress": 1
+        }
+      }
+    },
+    "pcbDrcPassed": true,
+    "pcbDrcDetail": null,
+    "exports": {
+      "gerberName": "stage1_555_breathing_led_gerber",
+      "savedGerber": true,
+      "bomCsvName": "stage1_555_breathing_led_bom.csv",
+      "savedBomCsv": true,
+      "bomXlsxName": "stage1_555_breathing_led_bom.xlsx",
+      "savedBomXlsx": true,
+      "cplName": "stage1_555_breathing_led_cpl",
+      "savedCpl": true,
+      "savedPng": true
+    },
+    "outputFiles": [
+      {
+        "name": "pcb.png",
+        "isDirectory": false,
+        "fullPath": "C:\\Users\\qbr\\Documents\\LCEDA-Pro\\projects\\stage1_555_breathing_led\\outputs\\pcb.png",
+        "relativePath": ""
+      },
+      {
+        "name": "stage1_555_breathing_led_bom.csv",
+        "isDirectory": false,
+        "fullPath": "C:\\Users\\qbr\\Documents\\LCEDA-Pro\\projects\\stage1_555_breathing_led\\outputs\\stage1_555_breathing_led_bom.csv",
+        "relativePath": ""
+      },
+      {
+        "name": "stage1_555_breathing_led_bom.xlsx",
+        "isDirectory": false,
+        "fullPath": "C:\\Users\\qbr\\Documents\\LCEDA-Pro\\projects\\stage1_555_breathing_led\\outputs\\stage1_555_breathing_led_bom.xlsx",
+        "relativePath": ""
+      },
+      {
+        "name": "stage1_555_breathing_led_cpl",
+        "isDirectory": false,
+        "fullPath": "C:\\Users\\qbr\\Documents\\LCEDA-Pro\\projects\\stage1_555_breathing_led\\outputs\\stage1_555_breathing_led_cpl",
+        "relativePath": ""
+      },
+      {
+        "name": "stage1_555_breathing_led_gerber",
+        "isDirectory": false,
+        "fullPath": "C:\\Users\\qbr\\Documents\\LCEDA-Pro\\projects\\stage1_555_breathing_led\\outputs\\stage1_555_breathing_led_gerber",
+        "relativePath": ""
+      }
+    ]
+  }
+}
