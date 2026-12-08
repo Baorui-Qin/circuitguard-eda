@@ -1,0 +1,481 @@
+{
+  "bundle_id": "ME6211C33M5G-N:evidence",
+  "mpn": "ME6211C33M5G-N",
+  "package_tables": [
+    {
+      "chirality": "CCW",
+      "mpn": "ME6211C33M5G-N",
+      "package": "SOT-23-5",
+      "pin_1_quadrant": "Q2",
+      "pin_count": 5,
+      "pins": [
+        {
+          "function": "VIN",
+          "pin_name": "VIN",
+          "pin_number": "1",
+          "pin_type": "IO"
+        },
+        {
+          "function": "GND",
+          "pin_name": "GND",
+          "pin_number": "2",
+          "pin_type": "IO"
+        },
+        {
+          "function": "EN",
+          "pin_name": "EN",
+          "pin_number": "3",
+          "pin_type": "IO"
+        },
+        {
+          "function": "VOUT",
+          "pin_name": "VOUT",
+          "pin_number": "4",
+          "pin_type": "IO"
+        },
+        {
+          "function": "NC",
+          "pin_name": "NC",
+          "pin_number": "5",
+          "pin_type": "IO"
+        }
+      ],
+      "provenance": {
+        "bbox": [
+          10,
+          10,
+          500,
+          500
+        ],
+        "column_path": [
+          "parameter",
+          "guaranteed_limit"
+        ],
+        "crosscheck": "independent-review",
+        "doc_sha256": "abf6bba0f26eb73b201f194f7db145cf89fcb9c78cf3882120ea7a2604a70083",
+        "extractor": "circuitguard-example-fixture",
+        "footnotes": [],
+        "page": 1,
+        "raw_quote": "Guaranteed limits for ME6211C33M5G-N-datasheet",
+        "revision": "1.0",
+        "table_id": "ME6211C33M5G-N:package"
+      }
+    }
+  ],
+  "parameters": [
+    {
+      "applies_to_variants": [],
+      "conditions": {
+        "dc_bias_v": null,
+        "extra": {},
+        "freq_hz": null,
+        "iout_a": 0.25,
+        "temp_c": [
+          -40,
+          85
+        ],
+        "vin_v": [
+          4.75,
+          5.25
+        ]
+      },
+      "derivation_notes": null,
+      "evidence_id": "ME6211C33M5G-N:vin_max_v",
+      "footnote_flags": [],
+      "guarantee_class": "GUARANTEED",
+      "mpn": "ME6211C33M5G-N",
+      "parameter": "vin_max_v",
+      "provenance": {
+        "bbox": [
+          10,
+          10,
+          500,
+          500
+        ],
+        "column_path": [
+          "parameter",
+          "guaranteed_limit"
+        ],
+        "crosscheck": "independent-review",
+        "doc_sha256": "abf6bba0f26eb73b201f194f7db145cf89fcb9c78cf3882120ea7a2604a70083",
+        "extractor": "circuitguard-example-fixture",
+        "footnotes": [],
+        "page": 1,
+        "raw_quote": "Guaranteed limits for ME6211C33M5G-N-datasheet",
+        "revision": "1.0",
+        "table_id": "ME6211C33M5G-N:vin_max_v"
+      },
+      "qualifier": "MIN",
+      "unit": "V",
+      "value": 6
+    },
+    {
+      "applies_to_variants": [],
+      "conditions": {
+        "dc_bias_v": null,
+        "extra": {},
+        "freq_hz": null,
+        "iout_a": 0.25,
+        "temp_c": [
+          -40,
+          85
+        ],
+        "vin_v": [
+          4.75,
+          5.25
+        ]
+      },
+      "derivation_notes": null,
+      "evidence_id": "ME6211C33M5G-N:vin_min_v",
+      "footnote_flags": [],
+      "guarantee_class": "GUARANTEED",
+      "mpn": "ME6211C33M5G-N",
+      "parameter": "vin_min_v",
+      "provenance": {
+        "bbox": [
+          10,
+          10,
+          500,
+          500
+        ],
+        "column_path": [
+          "parameter",
+          "guaranteed_limit"
+        ],
+        "crosscheck": "independent-review",
+        "doc_sha256": "abf6bba0f26eb73b201f194f7db145cf89fcb9c78cf3882120ea7a2604a70083",
+        "extractor": "circuitguard-example-fixture",
+        "footnotes": [],
+        "page": 1,
+        "raw_quote": "Guaranteed limits for ME6211C33M5G-N-datasheet",
+        "revision": "1.0",
+        "table_id": "ME6211C33M5G-N:vin_min_v"
+      },
+      "qualifier": "MAX",
+      "unit": "V",
+      "value": 2
+    },
+    {
+      "applies_to_variants": [],
+      "conditions": {
+        "dc_bias_v": null,
+        "extra": {},
+        "freq_hz": null,
+        "iout_a": 0.25,
+        "temp_c": [
+          -40,
+          85
+        ],
+        "vin_v": [
+          4.75,
+          5.25
+        ]
+      },
+      "derivation_notes": null,
+      "evidence_id": "ME6211C33M5G-N:iout_max_a",
+      "footnote_flags": [],
+      "guarantee_class": "GUARANTEED",
+      "mpn": "ME6211C33M5G-N",
+      "parameter": "iout_max_a",
+      "provenance": {
+        "bbox": [
+          10,
+          10,
+          500,
+          500
+        ],
+        "column_path": [
+          "parameter",
+          "guaranteed_limit"
+        ],
+        "crosscheck": "independent-review",
+        "doc_sha256": "abf6bba0f26eb73b201f194f7db145cf89fcb9c78cf3882120ea7a2604a70083",
+        "extractor": "circuitguard-example-fixture",
+        "footnotes": [],
+        "page": 1,
+        "raw_quote": "Guaranteed limits for ME6211C33M5G-N-datasheet",
+        "revision": "1.0",
+        "table_id": "ME6211C33M5G-N:iout_max_a"
+      },
+      "qualifier": "MIN",
+      "unit": "A",
+      "value": 0.5
+    },
+    {
+      "applies_to_variants": [],
+      "conditions": {
+        "dc_bias_v": null,
+        "extra": {},
+        "freq_hz": null,
+        "iout_a": 0.25,
+        "temp_c": [
+          -40,
+          85
+        ],
+        "vin_v": [
+          4.75,
+          5.25
+        ]
+      },
+      "derivation_notes": null,
+      "evidence_id": "ME6211C33M5G-N:dropout_mv",
+      "footnote_flags": [],
+      "guarantee_class": "GUARANTEED",
+      "mpn": "ME6211C33M5G-N",
+      "parameter": "dropout_mv",
+      "provenance": {
+        "bbox": [
+          10,
+          10,
+          500,
+          500
+        ],
+        "column_path": [
+          "parameter",
+          "guaranteed_limit"
+        ],
+        "crosscheck": "independent-review",
+        "doc_sha256": "abf6bba0f26eb73b201f194f7db145cf89fcb9c78cf3882120ea7a2604a70083",
+        "extractor": "circuitguard-example-fixture",
+        "footnotes": [],
+        "page": 1,
+        "raw_quote": "Guaranteed limits for ME6211C33M5G-N-datasheet",
+        "revision": "1.0",
+        "table_id": "ME6211C33M5G-N:dropout_mv"
+      },
+      "qualifier": "MAX",
+      "unit": "mV",
+      "value": 250
+    },
+    {
+      "applies_to_variants": [],
+      "conditions": {
+        "dc_bias_v": null,
+        "extra": {},
+        "freq_hz": null,
+        "iout_a": 0.25,
+        "temp_c": [
+          -40,
+          85
+        ],
+        "vin_v": [
+          4.75,
+          5.25
+        ]
+      },
+      "derivation_notes": null,
+      "evidence_id": "ME6211C33M5G-N:vout_min_v",
+      "footnote_flags": [],
+      "guarantee_class": "GUARANTEED",
+      "mpn": "ME6211C33M5G-N",
+      "parameter": "vout_min_v",
+      "provenance": {
+        "bbox": [
+          10,
+          10,
+          500,
+          500
+        ],
+        "column_path": [
+          "parameter",
+          "guaranteed_limit"
+        ],
+        "crosscheck": "independent-review",
+        "doc_sha256": "abf6bba0f26eb73b201f194f7db145cf89fcb9c78cf3882120ea7a2604a70083",
+        "extractor": "circuitguard-example-fixture",
+        "footnotes": [],
+        "page": 1,
+        "raw_quote": "Guaranteed limits for ME6211C33M5G-N-datasheet",
+        "revision": "1.0",
+        "table_id": "ME6211C33M5G-N:vout_min_v"
+      },
+      "qualifier": "MIN",
+      "unit": "V",
+      "value": 3.2
+    },
+    {
+      "applies_to_variants": [],
+      "conditions": {
+        "dc_bias_v": null,
+        "extra": {},
+        "freq_hz": null,
+        "iout_a": 0.25,
+        "temp_c": [
+          -40,
+          85
+        ],
+        "vin_v": [
+          4.75,
+          5.25
+        ]
+      },
+      "derivation_notes": null,
+      "evidence_id": "ME6211C33M5G-N:vout_max_v",
+      "footnote_flags": [],
+      "guarantee_class": "GUARANTEED",
+      "mpn": "ME6211C33M5G-N",
+      "parameter": "vout_max_v",
+      "provenance": {
+        "bbox": [
+          10,
+          10,
+          500,
+          500
+        ],
+        "column_path": [
+          "parameter",
+          "guaranteed_limit"
+        ],
+        "crosscheck": "independent-review",
+        "doc_sha256": "abf6bba0f26eb73b201f194f7db145cf89fcb9c78cf3882120ea7a2604a70083",
+        "extractor": "circuitguard-example-fixture",
+        "footnotes": [],
+        "page": 1,
+        "raw_quote": "Guaranteed limits for ME6211C33M5G-N-datasheet",
+        "revision": "1.0",
+        "table_id": "ME6211C33M5G-N:vout_max_v"
+      },
+      "qualifier": "MAX",
+      "unit": "V",
+      "value": 3.4
+    },
+    {
+      "applies_to_variants": [],
+      "conditions": {
+        "dc_bias_v": null,
+        "extra": {},
+        "freq_hz": null,
+        "iout_a": 0.25,
+        "temp_c": [
+          -40,
+          85
+        ],
+        "vin_v": [
+          4.75,
+          5.25
+        ]
+      },
+      "derivation_notes": null,
+      "evidence_id": "ME6211C33M5G-N:temp_rise_c",
+      "footnote_flags": [],
+      "guarantee_class": "GUARANTEED",
+      "mpn": "ME6211C33M5G-N",
+      "parameter": "temp_rise_c",
+      "provenance": {
+        "bbox": [
+          10,
+          10,
+          500,
+          500
+        ],
+        "column_path": [
+          "parameter",
+          "guaranteed_limit"
+        ],
+        "crosscheck": "independent-review",
+        "doc_sha256": "abf6bba0f26eb73b201f194f7db145cf89fcb9c78cf3882120ea7a2604a70083",
+        "extractor": "circuitguard-example-fixture",
+        "footnotes": [],
+        "page": 1,
+        "raw_quote": "Guaranteed limits for ME6211C33M5G-N-datasheet",
+        "revision": "1.0",
+        "table_id": "ME6211C33M5G-N:temp_rise_c"
+      },
+      "qualifier": "MAX",
+      "unit": "C",
+      "value": 60
+    },
+    {
+      "applies_to_variants": [],
+      "conditions": {
+        "dc_bias_v": null,
+        "extra": {},
+        "freq_hz": null,
+        "iout_a": 0.25,
+        "temp_c": [
+          -40,
+          85
+        ],
+        "vin_v": [
+          4.75,
+          5.25
+        ]
+      },
+      "derivation_notes": null,
+      "evidence_id": "ME6211C33M5G-N:ripple_mv",
+      "footnote_flags": [],
+      "guarantee_class": "GUARANTEED",
+      "mpn": "ME6211C33M5G-N",
+      "parameter": "ripple_mv",
+      "provenance": {
+        "bbox": [
+          10,
+          10,
+          500,
+          500
+        ],
+        "column_path": [
+          "parameter",
+          "guaranteed_limit"
+        ],
+        "crosscheck": "independent-review",
+        "doc_sha256": "abf6bba0f26eb73b201f194f7db145cf89fcb9c78cf3882120ea7a2604a70083",
+        "extractor": "circuitguard-example-fixture",
+        "footnotes": [],
+        "page": 1,
+        "raw_quote": "Guaranteed limits for ME6211C33M5G-N-datasheet",
+        "revision": "1.0",
+        "table_id": "ME6211C33M5G-N:ripple_mv"
+      },
+      "qualifier": "MAX",
+      "unit": "mV",
+      "value": 20
+    },
+    {
+      "applies_to_variants": [],
+      "conditions": {
+        "dc_bias_v": null,
+        "extra": {},
+        "freq_hz": null,
+        "iout_a": 0.25,
+        "temp_c": [
+          -40,
+          85
+        ],
+        "vin_v": [
+          4.75,
+          5.25
+        ]
+      },
+      "derivation_notes": null,
+      "evidence_id": "ME6211C33M5G-N:overshoot_mv",
+      "footnote_flags": [],
+      "guarantee_class": "GUARANTEED",
+      "mpn": "ME6211C33M5G-N",
+      "parameter": "overshoot_mv",
+      "provenance": {
+        "bbox": [
+          10,
+          10,
+          500,
+          500
+        ],
+        "column_path": [
+          "parameter",
+          "guaranteed_limit"
+        ],
+        "crosscheck": "independent-review",
+        "doc_sha256": "abf6bba0f26eb73b201f194f7db145cf89fcb9c78cf3882120ea7a2604a70083",
+        "extractor": "circuitguard-example-fixture",
+        "footnotes": [],
+        "page": 1,
+        "raw_quote": "Guaranteed limits for ME6211C33M5G-N-datasheet",
+        "revision": "1.0",
+        "table_id": "ME6211C33M5G-N:overshoot_mv"
+      },
+      "qualifier": "MAX",
+      "unit": "mV",
+      "value": 100
+    }
+  ]
+}

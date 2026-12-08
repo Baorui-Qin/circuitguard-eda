@@ -1,0 +1,234 @@
+{
+  "board_digest": "32baf699978caf906f807b3236dde6fbeb0a4f88c552b13d7fd8e385d6d2fa95",
+  "bom": [
+    {
+      "chirality": "CCW",
+      "footprint": "USB_Type-C_16P",
+      "layer": "TOP",
+      "lcsc_part": "C165948",
+      "mpn": "TYPE-C-31-M-12",
+      "package": "USB_Type-C_16P",
+      "pin_1_quadrant": "Q2",
+      "refdes": "J1",
+      "rotation_deg": 0,
+      "value": null
+    },
+    {
+      "chirality": "CCW",
+      "footprint": "0603",
+      "layer": "TOP",
+      "lcsc_part": "C23186",
+      "mpn": "RC06035.1k",
+      "package": "0603",
+      "pin_1_quadrant": "Q2",
+      "refdes": "R_CC1",
+      "rotation_deg": 0,
+      "value": "5.1k"
+    },
+    {
+      "chirality": "CCW",
+      "footprint": "0603",
+      "layer": "TOP",
+      "lcsc_part": "C23186",
+      "mpn": "RC06035.1k",
+      "package": "0603",
+      "pin_1_quadrant": "Q2",
+      "refdes": "R_CC2",
+      "rotation_deg": 0,
+      "value": "5.1k"
+    },
+    {
+      "chirality": "CCW",
+      "footprint": "LDO_SMD:SOT-23-5",
+      "layer": "TOP",
+      "lcsc_part": "C82942",
+      "mpn": "ME6211C33M5G-N",
+      "package": "SOT-23-5",
+      "pin_1_quadrant": "Q2",
+      "refdes": "U2",
+      "rotation_deg": 0,
+      "value": null
+    }
+  ],
+  "copper_locked_nets_hash": null,
+  "exporter": "circuitguard-example",
+  "locked_nets": [
+    "GND",
+    "VBUS_5V",
+    "VCC_3V3"
+  ],
+  "netlist": [
+    {
+      "net": "GND",
+      "pad_number": "A1",
+      "refdes": "J1"
+    },
+    {
+      "net": "NC",
+      "pad_number": "A10",
+      "refdes": "J1"
+    },
+    {
+      "net": "NC",
+      "pad_number": "A11",
+      "refdes": "J1"
+    },
+    {
+      "net": "GND",
+      "pad_number": "A12",
+      "refdes": "J1"
+    },
+    {
+      "net": "NC",
+      "pad_number": "A2",
+      "refdes": "J1"
+    },
+    {
+      "net": "NC",
+      "pad_number": "A3",
+      "refdes": "J1"
+    },
+    {
+      "net": "GND",
+      "pad_number": "A4",
+      "refdes": "J1"
+    },
+    {
+      "net": "USB_CC1",
+      "pad_number": "A5",
+      "refdes": "J1"
+    },
+    {
+      "net": "USB_DP",
+      "pad_number": "A6",
+      "refdes": "J1"
+    },
+    {
+      "net": "USB_DM",
+      "pad_number": "A7",
+      "refdes": "J1"
+    },
+    {
+      "net": "NC",
+      "pad_number": "A8",
+      "refdes": "J1"
+    },
+    {
+      "net": "VBUS_5V",
+      "pad_number": "A9",
+      "refdes": "J1"
+    },
+    {
+      "net": "GND",
+      "pad_number": "B1",
+      "refdes": "J1"
+    },
+    {
+      "net": "NC",
+      "pad_number": "B10",
+      "refdes": "J1"
+    },
+    {
+      "net": "NC",
+      "pad_number": "B11",
+      "refdes": "J1"
+    },
+    {
+      "net": "GND",
+      "pad_number": "B12",
+      "refdes": "J1"
+    },
+    {
+      "net": "NC",
+      "pad_number": "B2",
+      "refdes": "J1"
+    },
+    {
+      "net": "NC",
+      "pad_number": "B3",
+      "refdes": "J1"
+    },
+    {
+      "net": "GND",
+      "pad_number": "B4",
+      "refdes": "J1"
+    },
+    {
+      "net": "USB_CC2",
+      "pad_number": "B5",
+      "refdes": "J1"
+    },
+    {
+      "net": "USB_DP",
+      "pad_number": "B6",
+      "refdes": "J1"
+    },
+    {
+      "net": "USB_DM",
+      "pad_number": "B7",
+      "refdes": "J1"
+    },
+    {
+      "net": "NC",
+      "pad_number": "B8",
+      "refdes": "J1"
+    },
+    {
+      "net": "VBUS_5V",
+      "pad_number": "B9",
+      "refdes": "J1"
+    },
+    {
+      "net": "GND",
+      "pad_number": "SHIELD",
+      "refdes": "J1"
+    },
+    {
+      "net": "USB_CC1",
+      "pad_number": "1",
+      "refdes": "R_CC1"
+    },
+    {
+      "net": "GND",
+      "pad_number": "2",
+      "refdes": "R_CC1"
+    },
+    {
+      "net": "USB_CC2",
+      "pad_number": "1",
+      "refdes": "R_CC2"
+    },
+    {
+      "net": "GND",
+      "pad_number": "2",
+      "refdes": "R_CC2"
+    },
+    {
+      "net": "VBUS_5V",
+      "pad_number": "1",
+      "refdes": "U2"
+    },
+    {
+      "net": "GND",
+      "pad_number": "2",
+      "refdes": "U2"
+    },
+    {
+      "net": "NC",
+      "pad_number": "3",
+      "refdes": "U2"
+    },
+    {
+      "net": "VCC_3V3",
+      "pad_number": "4",
+      "refdes": "U2"
+    },
+    {
+      "net": "NC",
+      "pad_number": "5",
+      "refdes": "U2"
+    }
+  ],
+  "project_id": "case1_safe_ldo_eco",
+  "reopen_count": 10
+}

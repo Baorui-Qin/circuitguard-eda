@@ -1,0 +1,17 @@
+{
+  "ambient_temp_c": 25.0,
+  "board_height_mm": 40.0,
+  "board_width_mm": 50.0,
+  "interfaces": [
+    "i2c",
+    "uart"
+  ],
+  "max_load_a": 0.25,
+  "mcu": "CH32V203C8T6",
+  "power_topology": "ldo",
+  "prefer_basic_parts": true,
+  "project_name": "ch32v203_sht30_board",
+  "require_guaranteed_evidence": true,
+  "vin_v": 5.0,
+  "vout_v": 3.3
+}

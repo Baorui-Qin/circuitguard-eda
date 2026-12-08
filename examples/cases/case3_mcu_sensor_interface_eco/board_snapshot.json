@@ -1,0 +1,485 @@
+{
+  "board_digest": "6f8b9d5fe8befd52c2d0d98678c95be5170b6c820fefd836d8ee9cb45a872ef1",
+  "bom": [
+    {
+      "chirality": "CCW",
+      "footprint": "0603",
+      "layer": "TOP",
+      "lcsc_part": "C14663",
+      "mpn": "CL0603100nF",
+      "package": "0603",
+      "pin_1_quadrant": "Q2",
+      "refdes": "C_SENS",
+      "rotation_deg": 0,
+      "value": "100nF"
+    },
+    {
+      "chirality": "CCW",
+      "footprint": "USB_Type-C_16P",
+      "layer": "TOP",
+      "lcsc_part": "C165948",
+      "mpn": "TYPE-C-31-M-12",
+      "package": "USB_Type-C_16P",
+      "pin_1_quadrant": "Q2",
+      "refdes": "J1",
+      "rotation_deg": 0,
+      "value": null
+    },
+    {
+      "chirality": "CCW",
+      "footprint": "0603",
+      "layer": "TOP",
+      "lcsc_part": "C23186",
+      "mpn": "RC06035.1k",
+      "package": "0603",
+      "pin_1_quadrant": "Q2",
+      "refdes": "R_CC1",
+      "rotation_deg": 0,
+      "value": "5.1k"
+    },
+    {
+      "chirality": "CCW",
+      "footprint": "0603",
+      "layer": "TOP",
+      "lcsc_part": "C23186",
+      "mpn": "RC06035.1k",
+      "package": "0603",
+      "pin_1_quadrant": "Q2",
+      "refdes": "R_CC2",
+      "rotation_deg": 0,
+      "value": "5.1k"
+    },
+    {
+      "chirality": "CCW",
+      "footprint": "0603",
+      "layer": "TOP",
+      "lcsc_part": "C23162",
+      "mpn": "RC06034.7k",
+      "package": "0603",
+      "pin_1_quadrant": "Q2",
+      "refdes": "R_SCL",
+      "rotation_deg": 0,
+      "value": "4.7k"
+    },
+    {
+      "chirality": "CCW",
+      "footprint": "0603",
+      "layer": "TOP",
+      "lcsc_part": "C23162",
+      "mpn": "RC06034.7k",
+      "package": "0603",
+      "pin_1_quadrant": "Q2",
+      "refdes": "R_SDA",
+      "rotation_deg": 0,
+      "value": "4.7k"
+    },
+    {
+      "chirality": "CCW",
+      "footprint": "Regulator_SMD:SOT-223",
+      "layer": "TOP",
+      "lcsc_part": "C6186",
+      "mpn": "AMS1117-3.3",
+      "package": "SOT-223",
+      "pin_1_quadrant": "Q2",
+      "refdes": "U2",
+      "rotation_deg": 0,
+      "value": null
+    },
+    {
+      "chirality": "CCW",
+      "footprint": "MCU_SMD:LQFP-48",
+      "layer": "TOP",
+      "lcsc_part": "C48909",
+      "mpn": "CH32V203C8T6",
+      "package": "LQFP-48",
+      "pin_1_quadrant": "Q2",
+      "refdes": "U3",
+      "rotation_deg": 0,
+      "value": null
+    },
+    {
+      "chirality": "CCW",
+      "footprint": "Sensor_SMD:DFN-8",
+      "layer": "TOP",
+      "lcsc_part": "C78772",
+      "mpn": "SHT30-DIS-B",
+      "package": "DFN-8",
+      "pin_1_quadrant": "Q2",
+      "refdes": "U4_SENS",
+      "rotation_deg": 0,
+      "value": null
+    }
+  ],
+  "copper_locked_nets_hash": null,
+  "exporter": "circuitguard-example",
+  "locked_nets": [
+    "GND",
+    "VBUS_5V",
+    "VCC_3V3",
+    "NRST"
+  ],
+  "netlist": [
+    {
+      "net": "VCC_3V3_SENS",
+      "pad_number": "1",
+      "refdes": "C_SENS"
+    },
+    {
+      "net": "GND_SENS",
+      "pad_number": "2",
+      "refdes": "C_SENS"
+    },
+    {
+      "net": "GND",
+      "pad_number": "A1",
+      "refdes": "J1"
+    },
+    {
+      "net": "NC",
+      "pad_number": "A10",
+      "refdes": "J1"
+    },
+    {
+      "net": "NC",
+      "pad_number": "A11",
+      "refdes": "J1"
+    },
+    {
+      "net": "GND",
+      "pad_number": "A12",
+      "refdes": "J1"
+    },
+    {
+      "net": "NC",
+      "pad_number": "A2",
+      "refdes": "J1"
+    },
+    {
+      "net": "NC",
+      "pad_number": "A3",
+      "refdes": "J1"
+    },
+    {
+      "net": "GND",
+      "pad_number": "A4",
+      "refdes": "J1"
+    },
+    {
+      "net": "USB_CC1",
+      "pad_number": "A5",
+      "refdes": "J1"
+    },
+    {
+      "net": "USB_DP",
+      "pad_number": "A6",
+      "refdes": "J1"
+    },
+    {
+      "net": "USB_DM",
+      "pad_number": "A7",
+      "refdes": "J1"
+    },
+    {
+      "net": "NC",
+      "pad_number": "A8",
+      "refdes": "J1"
+    },
+    {
+      "net": "VBUS_5V",
+      "pad_number": "A9",
+      "refdes": "J1"
+    },
+    {
+      "net": "GND",
+      "pad_number": "B1",
+      "refdes": "J1"
+    },
+    {
+      "net": "NC",
+      "pad_number": "B10",
+      "refdes": "J1"
+    },
+    {
+      "net": "NC",
+      "pad_number": "B11",
+      "refdes": "J1"
+    },
+    {
+      "net": "GND",
+      "pad_number": "B12",
+      "refdes": "J1"
+    },
+    {
+      "net": "NC",
+      "pad_number": "B2",
+      "refdes": "J1"
+    },
+    {
+      "net": "NC",
+      "pad_number": "B3",
+      "refdes": "J1"
+    },
+    {
+      "net": "GND",
+      "pad_number": "B4",
+      "refdes": "J1"
+    },
+    {
+      "net": "USB_CC2",
+      "pad_number": "B5",
+      "refdes": "J1"
+    },
+    {
+      "net": "USB_DP",
+      "pad_number": "B6",
+      "refdes": "J1"
+    },
+    {
+      "net": "USB_DM",
+      "pad_number": "B7",
+      "refdes": "J1"
+    },
+    {
+      "net": "NC",
+      "pad_number": "B8",
+      "refdes": "J1"
+    },
+    {
+      "net": "VBUS_5V",
+      "pad_number": "B9",
+      "refdes": "J1"
+    },
+    {
+      "net": "GND",
+      "pad_number": "SHIELD",
+      "refdes": "J1"
+    },
+    {
+      "net": "USB_CC1",
+      "pad_number": "1",
+      "refdes": "R_CC1"
+    },
+    {
+      "net": "GND",
+      "pad_number": "2",
+      "refdes": "R_CC1"
+    },
+    {
+      "net": "USB_CC2",
+      "pad_number": "1",
+      "refdes": "R_CC2"
+    },
+    {
+      "net": "GND",
+      "pad_number": "2",
+      "refdes": "R_CC2"
+    },
+    {
+      "net": "VCC_3V3_SENS",
+      "pad_number": "1",
+      "refdes": "R_SCL"
+    },
+    {
+      "net": "I2C1_SCL",
+      "pad_number": "2",
+      "refdes": "R_SCL"
+    },
+    {
+      "net": "VCC_3V3_SENS",
+      "pad_number": "1",
+      "refdes": "R_SDA"
+    },
+    {
+      "net": "I2C1_SDA",
+      "pad_number": "2",
+      "refdes": "R_SDA"
+    },
+    {
+      "net": "VBUS_5V",
+      "pad_number": "1",
+      "refdes": "U2"
+    },
+    {
+      "net": "GND",
+      "pad_number": "2",
+      "refdes": "U2"
+    },
+    {
+      "net": "NC",
+      "pad_number": "3",
+      "refdes": "U2"
+    },
+    {
+      "net": "VCC_3V3",
+      "pad_number": "4",
+      "refdes": "U2"
+    },
+    {
+      "net": "NC",
+      "pad_number": "5",
+      "refdes": "U2"
+    },
+    {
+      "net": "VCC_3V3",
+      "pad_number": "1",
+      "refdes": "U3"
+    },
+    {
+      "net": "NC",
+      "pad_number": "14",
+      "refdes": "U3"
+    },
+    {
+      "net": "NC",
+      "pad_number": "15",
+      "refdes": "U3"
+    },
+    {
+      "net": "NC",
+      "pad_number": "16",
+      "refdes": "U3"
+    },
+    {
+      "net": "NC",
+      "pad_number": "17",
+      "refdes": "U3"
+    },
+    {
+      "net": "NC",
+      "pad_number": "18",
+      "refdes": "U3"
+    },
+    {
+      "net": "GND",
+      "pad_number": "23",
+      "refdes": "U3"
+    },
+    {
+      "net": "VCC_3V3",
+      "pad_number": "24",
+      "refdes": "U3"
+    },
+    {
+      "net": "NC",
+      "pad_number": "26",
+      "refdes": "U3"
+    },
+    {
+      "net": "NC",
+      "pad_number": "27",
+      "refdes": "U3"
+    },
+    {
+      "net": "I2C1_SCL",
+      "pad_number": "29",
+      "refdes": "U3"
+    },
+    {
+      "net": "I2C1_SDA",
+      "pad_number": "30",
+      "refdes": "U3"
+    },
+    {
+      "net": "GND",
+      "pad_number": "35",
+      "refdes": "U3"
+    },
+    {
+      "net": "VCC_3V3",
+      "pad_number": "36",
+      "refdes": "U3"
+    },
+    {
+      "net": "NC",
+      "pad_number": "37",
+      "refdes": "U3"
+    },
+    {
+      "net": "NC",
+      "pad_number": "38",
+      "refdes": "U3"
+    },
+    {
+      "net": "NC",
+      "pad_number": "42",
+      "refdes": "U3"
+    },
+    {
+      "net": "NC",
+      "pad_number": "43",
+      "refdes": "U3"
+    },
+    {
+      "net": "NC",
+      "pad_number": "44",
+      "refdes": "U3"
+    },
+    {
+      "net": "VCC_3V3",
+      "pad_number": "47",
+      "refdes": "U3"
+    },
+    {
+      "net": "GND",
+      "pad_number": "48",
+      "refdes": "U3"
+    },
+    {
+      "net": "NRST",
+      "pad_number": "7",
+      "refdes": "U3"
+    },
+    {
+      "net": "VCC_3V3",
+      "pad_number": "8",
+      "refdes": "U3"
+    },
+    {
+      "net": "GND",
+      "pad_number": "9",
+      "refdes": "U3"
+    },
+    {
+      "net": "I2C1_SDA",
+      "pad_number": "1",
+      "refdes": "U4_SENS"
+    },
+    {
+      "net": "NC",
+      "pad_number": "2",
+      "refdes": "U4_SENS"
+    },
+    {
+      "net": "NC",
+      "pad_number": "3",
+      "refdes": "U4_SENS"
+    },
+    {
+      "net": "GND_SENS",
+      "pad_number": "4",
+      "refdes": "U4_SENS"
+    },
+    {
+      "net": "VCC_3V3_SENS",
+      "pad_number": "5",
+      "refdes": "U4_SENS"
+    },
+    {
+      "net": "I2C1_SCL",
+      "pad_number": "6",
+      "refdes": "U4_SENS"
+    },
+    {
+      "net": "NC",
+      "pad_number": "7",
+      "refdes": "U4_SENS"
+    },
+    {
+      "net": "NC",
+      "pad_number": "8",
+      "refdes": "U4_SENS"
+    }
+  ],
+  "project_id": "case3_mcu_sensor_interface_eco",
+  "reopen_count": 10
+}

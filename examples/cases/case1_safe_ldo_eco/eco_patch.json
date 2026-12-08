@@ -1,0 +1,42 @@
+{
+  "author": "circuitguard",
+  "baseline_digest": "9217ed2fea4c467a59f4311dc42a20d04094b985d7b898d32f1a8af0e261a19f",
+  "evidence_bundle_id": "ME6211C33M5G-N:evidence",
+  "metadata": {},
+  "operations": [
+    {
+      "chirality": "CCW",
+      "evidence_ids": [
+        "ME6211C33M5G-N:vin_max_v",
+        "ME6211C33M5G-N:iout_max_a",
+        "ME6211C33M5G-N:dropout_mv"
+      ],
+      "from_mpn": "AMS1117-3.3",
+      "layer": "TOP",
+      "op_type": "replace_part",
+      "pin_1_quadrant": "Q2",
+      "pin_mapping": {
+        "EN": "3",
+        "GND": "2",
+        "NC": "5",
+        "VIN": "1",
+        "VOUT": "4"
+      },
+      "ratings": {
+        "dropout_mv": 250,
+        "iout_max_a": 0.5,
+        "vin_max_v": 6
+      },
+      "rationale": "Lower-cost Basic LDO with explicit package and pin remap.",
+      "refdes": "U2",
+      "rotation_deg": 0,
+      "to_footprint": "LDO_SMD:SOT-23-5",
+      "to_lcsc_part": "C82942",
+      "to_mpn": "ME6211C33M5G-N",
+      "to_package": "SOT-23-5"
+    }
+  ],
+  "patch_id": "eco-ldo-replacement",
+  "project_id": "case1_safe_ldo_eco",
+  "summary": "Replace AMS1117-3.3 with ME6211C33M5G-N"
+}

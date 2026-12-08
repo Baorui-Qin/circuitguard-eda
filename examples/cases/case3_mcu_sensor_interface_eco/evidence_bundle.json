@@ -1,0 +1,735 @@
+[
+  {
+    "bundle_id": "AMS1117-3.3:evidence",
+    "mpn": "AMS1117-3.3",
+    "package_tables": [],
+    "parameters": [
+      {
+        "applies_to_variants": [],
+        "conditions": {
+          "dc_bias_v": null,
+          "extra": {},
+          "freq_hz": null,
+          "iout_a": 0.25,
+          "temp_c": [
+            -40,
+            85
+          ],
+          "vin_v": [
+            4.75,
+            5.25
+          ]
+        },
+        "derivation_notes": null,
+        "evidence_id": "AMS1117-3.3:iout_max_a",
+        "footnote_flags": [],
+        "guarantee_class": "GUARANTEED",
+        "mpn": "AMS1117-3.3",
+        "parameter": "iout_max_a",
+        "provenance": {
+          "bbox": [
+            10,
+            10,
+            500,
+            500
+          ],
+          "column_path": [
+            "parameter",
+            "guaranteed_limit"
+          ],
+          "crosscheck": "independent-review",
+          "doc_sha256": "9fbbe205e88cbbb27a6f6b6ab2f41cee49db4d829ec036b7afb99ab15b7582ec",
+          "extractor": "circuitguard-example-fixture",
+          "footnotes": [],
+          "page": 1,
+          "raw_quote": "Guaranteed limits for AMS1117-3.3-datasheet",
+          "revision": "1.0",
+          "table_id": "AMS1117-3.3:iout_max_a"
+        },
+        "qualifier": "MIN",
+        "unit": "A",
+        "value": 1
+      },
+      {
+        "applies_to_variants": [],
+        "conditions": {
+          "dc_bias_v": null,
+          "extra": {},
+          "freq_hz": null,
+          "iout_a": 0.25,
+          "temp_c": [
+            -40,
+            85
+          ],
+          "vin_v": [
+            4.75,
+            5.25
+          ]
+        },
+        "derivation_notes": null,
+        "evidence_id": "AMS1117-3.3:dropout_mv",
+        "footnote_flags": [],
+        "guarantee_class": "GUARANTEED",
+        "mpn": "AMS1117-3.3",
+        "parameter": "dropout_mv",
+        "provenance": {
+          "bbox": [
+            10,
+            10,
+            500,
+            500
+          ],
+          "column_path": [
+            "parameter",
+            "guaranteed_limit"
+          ],
+          "crosscheck": "independent-review",
+          "doc_sha256": "9fbbe205e88cbbb27a6f6b6ab2f41cee49db4d829ec036b7afb99ab15b7582ec",
+          "extractor": "circuitguard-example-fixture",
+          "footnotes": [],
+          "page": 1,
+          "raw_quote": "Guaranteed limits for AMS1117-3.3-datasheet",
+          "revision": "1.0",
+          "table_id": "AMS1117-3.3:dropout_mv"
+        },
+        "qualifier": "MAX",
+        "unit": "mV",
+        "value": 1300
+      },
+      {
+        "applies_to_variants": [],
+        "conditions": {
+          "dc_bias_v": null,
+          "extra": {},
+          "freq_hz": null,
+          "iout_a": 0.25,
+          "temp_c": [
+            -40,
+            85
+          ],
+          "vin_v": [
+            4.75,
+            5.25
+          ]
+        },
+        "derivation_notes": null,
+        "evidence_id": "AMS1117-3.3:vout_min_v",
+        "footnote_flags": [],
+        "guarantee_class": "GUARANTEED",
+        "mpn": "AMS1117-3.3",
+        "parameter": "vout_min_v",
+        "provenance": {
+          "bbox": [
+            10,
+            10,
+            500,
+            500
+          ],
+          "column_path": [
+            "parameter",
+            "guaranteed_limit"
+          ],
+          "crosscheck": "independent-review",
+          "doc_sha256": "9fbbe205e88cbbb27a6f6b6ab2f41cee49db4d829ec036b7afb99ab15b7582ec",
+          "extractor": "circuitguard-example-fixture",
+          "footnotes": [],
+          "page": 1,
+          "raw_quote": "Guaranteed limits for AMS1117-3.3-datasheet",
+          "revision": "1.0",
+          "table_id": "AMS1117-3.3:vout_min_v"
+        },
+        "qualifier": "MIN",
+        "unit": "V",
+        "value": 3.235
+      },
+      {
+        "applies_to_variants": [],
+        "conditions": {
+          "dc_bias_v": null,
+          "extra": {},
+          "freq_hz": null,
+          "iout_a": 0.25,
+          "temp_c": [
+            -40,
+            85
+          ],
+          "vin_v": [
+            4.75,
+            5.25
+          ]
+        },
+        "derivation_notes": null,
+        "evidence_id": "AMS1117-3.3:vout_max_v",
+        "footnote_flags": [],
+        "guarantee_class": "GUARANTEED",
+        "mpn": "AMS1117-3.3",
+        "parameter": "vout_max_v",
+        "provenance": {
+          "bbox": [
+            10,
+            10,
+            500,
+            500
+          ],
+          "column_path": [
+            "parameter",
+            "guaranteed_limit"
+          ],
+          "crosscheck": "independent-review",
+          "doc_sha256": "9fbbe205e88cbbb27a6f6b6ab2f41cee49db4d829ec036b7afb99ab15b7582ec",
+          "extractor": "circuitguard-example-fixture",
+          "footnotes": [],
+          "page": 1,
+          "raw_quote": "Guaranteed limits for AMS1117-3.3-datasheet",
+          "revision": "1.0",
+          "table_id": "AMS1117-3.3:vout_max_v"
+        },
+        "qualifier": "MAX",
+        "unit": "V",
+        "value": 3.365
+      },
+      {
+        "applies_to_variants": [],
+        "conditions": {
+          "dc_bias_v": null,
+          "extra": {},
+          "freq_hz": null,
+          "iout_a": 0.25,
+          "temp_c": [
+            -40,
+            85
+          ],
+          "vin_v": [
+            4.75,
+            5.25
+          ]
+        },
+        "derivation_notes": null,
+        "evidence_id": "AMS1117-3.3:temp_rise_c",
+        "footnote_flags": [],
+        "guarantee_class": "GUARANTEED",
+        "mpn": "AMS1117-3.3",
+        "parameter": "temp_rise_c",
+        "provenance": {
+          "bbox": [
+            10,
+            10,
+            500,
+            500
+          ],
+          "column_path": [
+            "parameter",
+            "guaranteed_limit"
+          ],
+          "crosscheck": "independent-review",
+          "doc_sha256": "9fbbe205e88cbbb27a6f6b6ab2f41cee49db4d829ec036b7afb99ab15b7582ec",
+          "extractor": "circuitguard-example-fixture",
+          "footnotes": [],
+          "page": 1,
+          "raw_quote": "Guaranteed limits for AMS1117-3.3-datasheet",
+          "revision": "1.0",
+          "table_id": "AMS1117-3.3:temp_rise_c"
+        },
+        "qualifier": "MAX",
+        "unit": "C",
+        "value": 50
+      },
+      {
+        "applies_to_variants": [],
+        "conditions": {
+          "dc_bias_v": null,
+          "extra": {},
+          "freq_hz": null,
+          "iout_a": 0.25,
+          "temp_c": [
+            -40,
+            85
+          ],
+          "vin_v": [
+            4.75,
+            5.25
+          ]
+        },
+        "derivation_notes": null,
+        "evidence_id": "AMS1117-3.3:ripple_mv",
+        "footnote_flags": [],
+        "guarantee_class": "GUARANTEED",
+        "mpn": "AMS1117-3.3",
+        "parameter": "ripple_mv",
+        "provenance": {
+          "bbox": [
+            10,
+            10,
+            500,
+            500
+          ],
+          "column_path": [
+            "parameter",
+            "guaranteed_limit"
+          ],
+          "crosscheck": "independent-review",
+          "doc_sha256": "9fbbe205e88cbbb27a6f6b6ab2f41cee49db4d829ec036b7afb99ab15b7582ec",
+          "extractor": "circuitguard-example-fixture",
+          "footnotes": [],
+          "page": 1,
+          "raw_quote": "Guaranteed limits for AMS1117-3.3-datasheet",
+          "revision": "1.0",
+          "table_id": "AMS1117-3.3:ripple_mv"
+        },
+        "qualifier": "MAX",
+        "unit": "mV",
+        "value": 20
+      },
+      {
+        "applies_to_variants": [],
+        "conditions": {
+          "dc_bias_v": null,
+          "extra": {},
+          "freq_hz": null,
+          "iout_a": 0.25,
+          "temp_c": [
+            -40,
+            85
+          ],
+          "vin_v": [
+            4.75,
+            5.25
+          ]
+        },
+        "derivation_notes": null,
+        "evidence_id": "AMS1117-3.3:overshoot_mv",
+        "footnote_flags": [],
+        "guarantee_class": "GUARANTEED",
+        "mpn": "AMS1117-3.3",
+        "parameter": "overshoot_mv",
+        "provenance": {
+          "bbox": [
+            10,
+            10,
+            500,
+            500
+          ],
+          "column_path": [
+            "parameter",
+            "guaranteed_limit"
+          ],
+          "crosscheck": "independent-review",
+          "doc_sha256": "9fbbe205e88cbbb27a6f6b6ab2f41cee49db4d829ec036b7afb99ab15b7582ec",
+          "extractor": "circuitguard-example-fixture",
+          "footnotes": [],
+          "page": 1,
+          "raw_quote": "Guaranteed limits for AMS1117-3.3-datasheet",
+          "revision": "1.0",
+          "table_id": "AMS1117-3.3:overshoot_mv"
+        },
+        "qualifier": "MAX",
+        "unit": "mV",
+        "value": 100
+      }
+    ]
+  },
+  {
+    "bundle_id": "CH32V203C8T6:evidence",
+    "mpn": "CH32V203C8T6",
+    "package_tables": [
+      {
+        "chirality": "CCW",
+        "mpn": "CH32V203C8T6",
+        "package": "LQFP-48",
+        "pin_1_quadrant": "Q2",
+        "pin_count": 24,
+        "pins": [
+          {
+            "function": "VDD_1",
+            "pin_name": "VDD_1",
+            "pin_number": "1",
+            "pin_type": "IO"
+          },
+          {
+            "function": "VDD_2",
+            "pin_name": "VDD_2",
+            "pin_number": "8",
+            "pin_type": "IO"
+          },
+          {
+            "function": "VDD_3",
+            "pin_name": "VDD_3",
+            "pin_number": "24",
+            "pin_type": "IO"
+          },
+          {
+            "function": "VDD_4",
+            "pin_name": "VDD_4",
+            "pin_number": "36",
+            "pin_type": "IO"
+          },
+          {
+            "function": "VDDA",
+            "pin_name": "VDDA",
+            "pin_number": "47",
+            "pin_type": "IO"
+          },
+          {
+            "function": "VSS_9",
+            "pin_name": "VSS_9",
+            "pin_number": "9",
+            "pin_type": "IO"
+          },
+          {
+            "function": "VSS_23",
+            "pin_name": "VSS_23",
+            "pin_number": "23",
+            "pin_type": "IO"
+          },
+          {
+            "function": "VSS_35",
+            "pin_name": "VSS_35",
+            "pin_number": "35",
+            "pin_type": "IO"
+          },
+          {
+            "function": "VSS_48",
+            "pin_name": "VSS_48",
+            "pin_number": "48",
+            "pin_type": "IO"
+          },
+          {
+            "function": "NRST",
+            "pin_name": "NRST",
+            "pin_number": "7",
+            "pin_type": "IO"
+          },
+          {
+            "function": "BOOT0",
+            "pin_name": "BOOT0",
+            "pin_number": "44",
+            "pin_type": "IO"
+          },
+          {
+            "function": "SWDIO",
+            "pin_name": "SWDIO",
+            "pin_number": "37",
+            "pin_type": "IO"
+          },
+          {
+            "function": "SWCLK",
+            "pin_name": "SWCLK",
+            "pin_number": "38",
+            "pin_type": "IO"
+          },
+          {
+            "function": "I2C1_SCL",
+            "pin_name": "I2C1_SCL",
+            "pin_number": "29",
+            "pin_type": "IO"
+          },
+          {
+            "function": "I2C1_SDA",
+            "pin_name": "I2C1_SDA",
+            "pin_number": "30",
+            "pin_type": "IO"
+          },
+          {
+            "function": "UART1_TX",
+            "pin_name": "UART1_TX",
+            "pin_number": "42",
+            "pin_type": "IO"
+          },
+          {
+            "function": "UART1_RX",
+            "pin_name": "UART1_RX",
+            "pin_number": "43",
+            "pin_type": "IO"
+          },
+          {
+            "function": "USB_DP",
+            "pin_name": "USB_DP",
+            "pin_number": "14",
+            "pin_type": "IO"
+          },
+          {
+            "function": "USB_DM",
+            "pin_name": "USB_DM",
+            "pin_number": "15",
+            "pin_type": "IO"
+          },
+          {
+            "function": "RS485_TX",
+            "pin_name": "RS485_TX",
+            "pin_number": "16",
+            "pin_type": "IO"
+          },
+          {
+            "function": "RS485_RX",
+            "pin_name": "RS485_RX",
+            "pin_number": "17",
+            "pin_type": "IO"
+          },
+          {
+            "function": "RS485_DE",
+            "pin_name": "RS485_DE",
+            "pin_number": "18",
+            "pin_type": "IO"
+          },
+          {
+            "function": "XTAL_1",
+            "pin_name": "XTAL_1",
+            "pin_number": "26",
+            "pin_type": "IO"
+          },
+          {
+            "function": "XTAL_2",
+            "pin_name": "XTAL_2",
+            "pin_number": "27",
+            "pin_type": "IO"
+          }
+        ],
+        "provenance": {
+          "bbox": [
+            10,
+            10,
+            500,
+            500
+          ],
+          "column_path": [
+            "parameter",
+            "guaranteed_limit"
+          ],
+          "crosscheck": "independent-review",
+          "doc_sha256": "2b4d7a0c36232b0058a9b6c710e85c885fd4936edf42ca9b0c53738997af4021",
+          "extractor": "circuitguard-example-fixture",
+          "footnotes": [],
+          "page": 1,
+          "raw_quote": "Guaranteed limits for CH32V203C8T6-datasheet",
+          "revision": "1.0",
+          "table_id": "CH32V203C8T6:package"
+        }
+      }
+    ],
+    "parameters": [
+      {
+        "applies_to_variants": [],
+        "conditions": {
+          "dc_bias_v": null,
+          "extra": {},
+          "freq_hz": null,
+          "iout_a": 0.25,
+          "temp_c": [
+            -40,
+            85
+          ],
+          "vin_v": [
+            4.75,
+            5.25
+          ]
+        },
+        "derivation_notes": null,
+        "evidence_id": "CH32V203C8T6:vin_max_v",
+        "footnote_flags": [],
+        "guarantee_class": "GUARANTEED",
+        "mpn": "CH32V203C8T6",
+        "parameter": "vin_max_v",
+        "provenance": {
+          "bbox": [
+            10,
+            10,
+            500,
+            500
+          ],
+          "column_path": [
+            "parameter",
+            "guaranteed_limit"
+          ],
+          "crosscheck": "independent-review",
+          "doc_sha256": "2b4d7a0c36232b0058a9b6c710e85c885fd4936edf42ca9b0c53738997af4021",
+          "extractor": "circuitguard-example-fixture",
+          "footnotes": [],
+          "page": 1,
+          "raw_quote": "Guaranteed limits for CH32V203C8T6-datasheet",
+          "revision": "1.0",
+          "table_id": "CH32V203C8T6:vin_max_v"
+        },
+        "qualifier": "MIN",
+        "unit": "V",
+        "value": 3.6
+      }
+    ]
+  },
+  {
+    "bundle_id": "SHT30-DIS-B:evidence",
+    "mpn": "SHT30-DIS-B",
+    "package_tables": [
+      {
+        "chirality": "CCW",
+        "mpn": "SHT30-DIS-B",
+        "package": "DFN-8",
+        "pin_1_quadrant": "Q2",
+        "pin_count": 8,
+        "pins": [
+          {
+            "function": "SDA",
+            "pin_name": "SDA",
+            "pin_number": "1",
+            "pin_type": "IO"
+          },
+          {
+            "function": "ADDR",
+            "pin_name": "ADDR",
+            "pin_number": "2",
+            "pin_type": "IO"
+          },
+          {
+            "function": "ALERT",
+            "pin_name": "ALERT",
+            "pin_number": "3",
+            "pin_type": "IO"
+          },
+          {
+            "function": "GND_SENS",
+            "pin_name": "GND_SENS",
+            "pin_number": "4",
+            "pin_type": "IO"
+          },
+          {
+            "function": "VDD",
+            "pin_name": "VDD",
+            "pin_number": "5",
+            "pin_type": "IO"
+          },
+          {
+            "function": "SCL",
+            "pin_name": "SCL",
+            "pin_number": "6",
+            "pin_type": "IO"
+          },
+          {
+            "function": "NC7",
+            "pin_name": "NC7",
+            "pin_number": "7",
+            "pin_type": "IO"
+          },
+          {
+            "function": "NC8",
+            "pin_name": "NC8",
+            "pin_number": "8",
+            "pin_type": "IO"
+          }
+        ],
+        "provenance": {
+          "bbox": [
+            10,
+            10,
+            500,
+            500
+          ],
+          "column_path": [
+            "parameter",
+            "guaranteed_limit"
+          ],
+          "crosscheck": "independent-review",
+          "doc_sha256": "80b020385b02c813e7719abb78382435c2e77646e8b0844ea22819716cd572b2",
+          "extractor": "circuitguard-example-fixture",
+          "footnotes": [],
+          "page": 1,
+          "raw_quote": "Guaranteed limits for SHT30-DIS-B-datasheet",
+          "revision": "1.0",
+          "table_id": "SHT30-DIS-B:package"
+        }
+      }
+    ],
+    "parameters": [
+      {
+        "applies_to_variants": [],
+        "conditions": {
+          "dc_bias_v": null,
+          "extra": {},
+          "freq_hz": null,
+          "iout_a": 0.25,
+          "temp_c": [
+            -40,
+            85
+          ],
+          "vin_v": [
+            4.75,
+            5.25
+          ]
+        },
+        "derivation_notes": null,
+        "evidence_id": "SHT30-DIS-B:vin_max_v",
+        "footnote_flags": [],
+        "guarantee_class": "GUARANTEED",
+        "mpn": "SHT30-DIS-B",
+        "parameter": "vin_max_v",
+        "provenance": {
+          "bbox": [
+            10,
+            10,
+            500,
+            500
+          ],
+          "column_path": [
+            "parameter",
+            "guaranteed_limit"
+          ],
+          "crosscheck": "independent-review",
+          "doc_sha256": "80b020385b02c813e7719abb78382435c2e77646e8b0844ea22819716cd572b2",
+          "extractor": "circuitguard-example-fixture",
+          "footnotes": [],
+          "page": 1,
+          "raw_quote": "Guaranteed limits for SHT30-DIS-B-datasheet",
+          "revision": "1.0",
+          "table_id": "SHT30-DIS-B:vin_max_v"
+        },
+        "qualifier": "MIN",
+        "unit": "V",
+        "value": 5.5
+      },
+      {
+        "applies_to_variants": [],
+        "conditions": {
+          "dc_bias_v": null,
+          "extra": {},
+          "freq_hz": null,
+          "iout_a": 0.25,
+          "temp_c": [
+            -40,
+            85
+          ],
+          "vin_v": [
+            4.75,
+            5.25
+          ]
+        },
+        "derivation_notes": null,
+        "evidence_id": "SHT30-DIS-B:iout_max_a",
+        "footnote_flags": [],
+        "guarantee_class": "GUARANTEED",
+        "mpn": "SHT30-DIS-B",
+        "parameter": "iout_max_a",
+        "provenance": {
+          "bbox": [
+            10,
+            10,
+            500,
+            500
+          ],
+          "column_path": [
+            "parameter",
+            "guaranteed_limit"
+          ],
+          "crosscheck": "independent-review",
+          "doc_sha256": "80b020385b02c813e7719abb78382435c2e77646e8b0844ea22819716cd572b2",
+          "extractor": "circuitguard-example-fixture",
+          "footnotes": [],
+          "page": 1,
+          "raw_quote": "Guaranteed limits for SHT30-DIS-B-datasheet",
+          "revision": "1.0",
+          "table_id": "SHT30-DIS-B:iout_max_a"
+        },
+        "qualifier": "MIN",
+        "unit": "A",
+        "value": 0.01
+      }
+    ]
+  }
+]

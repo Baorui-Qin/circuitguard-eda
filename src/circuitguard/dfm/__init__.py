@@ -1,0 +1,55 @@
+"""Public API for CircuitGuard DFM scanning and closed-loop repair."""
+
+from .repair import (
+    BoardMutationExecutor,
+    CallbackBoardMutationExecutor,
+    DfmRepairAction,
+    DfmRepairEngine,
+    DfmReport,
+    ExternalBoardMutationExecutor,
+    JsonBoardMutationExecutor,
+    RepairExecutionResult,
+    SafetyVeto,
+)
+from .rules import (
+    DFM_BOM_EXTENDED_PART,
+    DFM_COMPONENT_CLEARANCE,
+    DFM_SILKSCREEN_TO_PAD,
+    DFM_SOLDER_MASK_DAM,
+    DFM_TRACE_SPACING,
+    DFM_TRACE_WIDTH,
+    DFM_VIA_IN_PAD_POFV,
+    FEEDER_SETUP_FEE_USD,
+    JLCPCB_RULES,
+    DfmFinding,
+    DfmMetrics,
+    DfmRule,
+)
+from .scanner import BoardSnapshot, DfmScanResult, DfmScanner
+
+__all__ = [
+    "DFM_TRACE_WIDTH",
+    "DFM_TRACE_SPACING",
+    "DFM_COMPONENT_CLEARANCE",
+    "DFM_SOLDER_MASK_DAM",
+    "DFM_SILKSCREEN_TO_PAD",
+    "DFM_VIA_IN_PAD_POFV",
+    "DFM_BOM_EXTENDED_PART",
+    "FEEDER_SETUP_FEE_USD",
+    "JLCPCB_RULES",
+    "DfmRule",
+    "DfmFinding",
+    "DfmMetrics",
+    "BoardSnapshot",
+    "DfmScanResult",
+    "DfmScanner",
+    "DfmRepairAction",
+    "SafetyVeto",
+    "RepairExecutionResult",
+    "DfmReport",
+    "BoardMutationExecutor",
+    "JsonBoardMutationExecutor",
+    "CallbackBoardMutationExecutor",
+    "ExternalBoardMutationExecutor",
+    "DfmRepairEngine",
+]

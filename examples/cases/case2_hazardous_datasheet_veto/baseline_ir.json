@@ -1,0 +1,567 @@
+{
+  "board_name": "case2_hazardous_datasheet_veto",
+  "components": {
+    "J1": {
+      "attributes": {},
+      "chirality": "CCW",
+      "footprint": "USB_Type-C_16P",
+      "layer": "TOP",
+      "lcsc_part": "C165948",
+      "lcsc_tier": "EXTENDED",
+      "mpn": "TYPE-C-31-M-12",
+      "package": "USB_Type-C_16P",
+      "pin_1_quadrant": "Q2",
+      "pin_map": {
+        "CC1": "A5",
+        "CC2": "B5",
+        "GND": "SHIELD",
+        "SBU1": "A8",
+        "SBU2": "B8",
+        "USB_CC1": "A5",
+        "USB_CC2": "B5",
+        "USB_D+": "B6",
+        "USB_D-": "B7",
+        "USB_RX1": "B10",
+        "USB_RX2": "B3",
+        "USB_TX1": "B11",
+        "USB_TX2": "B2",
+        "VBUS": "B9"
+      },
+      "pins": {
+        "A1": {
+          "direction": "GROUND",
+          "net": "GND",
+          "pin_name": "GND",
+          "pin_number": "A1",
+          "required": true,
+          "voltage_max_v": null
+        },
+        "A10": {
+          "direction": "BIDIR",
+          "net": null,
+          "pin_name": "USB_RX2",
+          "pin_number": "A10",
+          "required": true,
+          "voltage_max_v": null
+        },
+        "A11": {
+          "direction": "BIDIR",
+          "net": null,
+          "pin_name": "USB_TX2",
+          "pin_number": "A11",
+          "required": true,
+          "voltage_max_v": null
+        },
+        "A12": {
+          "direction": "GROUND",
+          "net": "GND",
+          "pin_name": "GND",
+          "pin_number": "A12",
+          "required": true,
+          "voltage_max_v": null
+        },
+        "A2": {
+          "direction": "BIDIR",
+          "net": null,
+          "pin_name": "USB_TX1",
+          "pin_number": "A2",
+          "required": true,
+          "voltage_max_v": null
+        },
+        "A3": {
+          "direction": "BIDIR",
+          "net": null,
+          "pin_name": "USB_RX1",
+          "pin_number": "A3",
+          "required": true,
+          "voltage_max_v": null
+        },
+        "A4": {
+          "direction": "GROUND",
+          "net": "GND",
+          "pin_name": "GND",
+          "pin_number": "A4",
+          "required": true,
+          "voltage_max_v": null
+        },
+        "A5": {
+          "direction": "BIDIR",
+          "net": "USB_CC1",
+          "pin_name": "USB_CC1",
+          "pin_number": "A5",
+          "required": true,
+          "voltage_max_v": null
+        },
+        "A6": {
+          "direction": "BIDIR",
+          "net": "USB_DP",
+          "pin_name": "USB_D+",
+          "pin_number": "A6",
+          "required": true,
+          "voltage_max_v": null
+        },
+        "A7": {
+          "direction": "BIDIR",
+          "net": "USB_DM",
+          "pin_name": "USB_D-",
+          "pin_number": "A7",
+          "required": true,
+          "voltage_max_v": null
+        },
+        "A8": {
+          "direction": "BIDIR",
+          "net": null,
+          "pin_name": "SBU1",
+          "pin_number": "A8",
+          "required": true,
+          "voltage_max_v": null
+        },
+        "A9": {
+          "direction": "POWER_IN",
+          "net": "VBUS_5V",
+          "pin_name": "VBUS",
+          "pin_number": "A9",
+          "required": true,
+          "voltage_max_v": null
+        },
+        "B1": {
+          "direction": "GROUND",
+          "net": "GND",
+          "pin_name": "GND",
+          "pin_number": "B1",
+          "required": true,
+          "voltage_max_v": null
+        },
+        "B10": {
+          "direction": "BIDIR",
+          "net": null,
+          "pin_name": "USB_RX1",
+          "pin_number": "B10",
+          "required": true,
+          "voltage_max_v": null
+        },
+        "B11": {
+          "direction": "BIDIR",
+          "net": null,
+          "pin_name": "USB_TX1",
+          "pin_number": "B11",
+          "required": true,
+          "voltage_max_v": null
+        },
+        "B12": {
+          "direction": "GROUND",
+          "net": "GND",
+          "pin_name": "GND",
+          "pin_number": "B12",
+          "required": true,
+          "voltage_max_v": null
+        },
+        "B2": {
+          "direction": "BIDIR",
+          "net": null,
+          "pin_name": "USB_TX2",
+          "pin_number": "B2",
+          "required": true,
+          "voltage_max_v": null
+        },
+        "B3": {
+          "direction": "BIDIR",
+          "net": null,
+          "pin_name": "USB_RX2",
+          "pin_number": "B3",
+          "required": true,
+          "voltage_max_v": null
+        },
+        "B4": {
+          "direction": "GROUND",
+          "net": "GND",
+          "pin_name": "GND",
+          "pin_number": "B4",
+          "required": true,
+          "voltage_max_v": null
+        },
+        "B5": {
+          "direction": "BIDIR",
+          "net": "USB_CC2",
+          "pin_name": "USB_CC2",
+          "pin_number": "B5",
+          "required": true,
+          "voltage_max_v": null
+        },
+        "B6": {
+          "direction": "BIDIR",
+          "net": "USB_DP",
+          "pin_name": "USB_D+",
+          "pin_number": "B6",
+          "required": true,
+          "voltage_max_v": null
+        },
+        "B7": {
+          "direction": "BIDIR",
+          "net": "USB_DM",
+          "pin_name": "USB_D-",
+          "pin_number": "B7",
+          "required": true,
+          "voltage_max_v": null
+        },
+        "B8": {
+          "direction": "BIDIR",
+          "net": null,
+          "pin_name": "SBU2",
+          "pin_number": "B8",
+          "required": true,
+          "voltage_max_v": null
+        },
+        "B9": {
+          "direction": "POWER_IN",
+          "net": "VBUS_5V",
+          "pin_name": "VBUS",
+          "pin_number": "B9",
+          "required": true,
+          "voltage_max_v": null
+        },
+        "SHIELD": {
+          "direction": "GROUND",
+          "net": "GND",
+          "pin_name": "GND",
+          "pin_number": "SHIELD",
+          "required": true,
+          "voltage_max_v": null
+        }
+      },
+      "ratings": {},
+      "refdes": "J1",
+      "rotation_deg": 0,
+      "value": null
+    },
+    "R_CC1": {
+      "attributes": {},
+      "chirality": "CCW",
+      "footprint": "0603",
+      "layer": "TOP",
+      "lcsc_part": "C23186",
+      "lcsc_tier": "BASIC",
+      "mpn": "RC06035.1k",
+      "package": "0603",
+      "pin_1_quadrant": "Q2",
+      "pin_map": {
+        "PAD1": "1",
+        "PAD2": "2"
+      },
+      "pins": {
+        "1": {
+          "direction": "BIDIR",
+          "net": "USB_CC1",
+          "pin_name": "PAD1",
+          "pin_number": "1",
+          "required": true,
+          "voltage_max_v": null
+        },
+        "2": {
+          "direction": "BIDIR",
+          "net": "GND",
+          "pin_name": "PAD2",
+          "pin_number": "2",
+          "required": true,
+          "voltage_max_v": null
+        }
+      },
+      "ratings": {},
+      "refdes": "R_CC1",
+      "rotation_deg": 0,
+      "value": "5.1k"
+    },
+    "R_CC2": {
+      "attributes": {},
+      "chirality": "CCW",
+      "footprint": "0603",
+      "layer": "TOP",
+      "lcsc_part": "C23186",
+      "lcsc_tier": "BASIC",
+      "mpn": "RC06035.1k",
+      "package": "0603",
+      "pin_1_quadrant": "Q2",
+      "pin_map": {
+        "PAD1": "1",
+        "PAD2": "2"
+      },
+      "pins": {
+        "1": {
+          "direction": "BIDIR",
+          "net": "USB_CC2",
+          "pin_name": "PAD1",
+          "pin_number": "1",
+          "required": true,
+          "voltage_max_v": null
+        },
+        "2": {
+          "direction": "BIDIR",
+          "net": "GND",
+          "pin_name": "PAD2",
+          "pin_number": "2",
+          "required": true,
+          "voltage_max_v": null
+        }
+      },
+      "ratings": {},
+      "refdes": "R_CC2",
+      "rotation_deg": 0,
+      "value": "5.1k"
+    },
+    "U2": {
+      "attributes": {},
+      "chirality": "CCW",
+      "footprint": "Regulator_SMD:SOT-223",
+      "layer": "TOP",
+      "lcsc_part": "C6186",
+      "lcsc_tier": "BASIC",
+      "mpn": "AMS1117-3.3",
+      "package": "SOT-223",
+      "pin_1_quadrant": "Q2",
+      "pin_map": {
+        "EN": "3",
+        "GND": "2",
+        "NC": "5",
+        "VIN": "1",
+        "VOUT": "4"
+      },
+      "pins": {
+        "1": {
+          "direction": "POWER_IN",
+          "net": "VBUS_5V",
+          "pin_name": "VIN",
+          "pin_number": "1",
+          "required": true,
+          "voltage_max_v": null
+        },
+        "2": {
+          "direction": "GROUND",
+          "net": "GND",
+          "pin_name": "GND",
+          "pin_number": "2",
+          "required": true,
+          "voltage_max_v": null
+        },
+        "3": {
+          "direction": "BIDIR",
+          "net": null,
+          "pin_name": "EN",
+          "pin_number": "3",
+          "required": true,
+          "voltage_max_v": null
+        },
+        "4": {
+          "direction": "POWER_OUT",
+          "net": "VCC_3V3",
+          "pin_name": "VOUT",
+          "pin_number": "4",
+          "required": true,
+          "voltage_max_v": null
+        },
+        "5": {
+          "direction": "NC",
+          "net": null,
+          "pin_name": "NC",
+          "pin_number": "5",
+          "required": true,
+          "voltage_max_v": null
+        }
+      },
+      "ratings": {
+        "dropout_mv": 1300,
+        "iout_max_a": 1,
+        "vin_max_v": 15
+      },
+      "refdes": "U2",
+      "rotation_deg": 0,
+      "value": null
+    }
+  },
+  "locked_nets": [
+    "GND",
+    "VBUS_5V",
+    "VCC_3V3"
+  ],
+  "metadata": {},
+  "modules": [],
+  "nets": {
+    "GND": {
+      "locked": true,
+      "name": "GND",
+      "net_class": "SIGNAL",
+      "nodes": [
+        {
+          "pad_number": "A1",
+          "pin_name": "GND",
+          "refdes": "J1"
+        },
+        {
+          "pad_number": "A4",
+          "pin_name": "GND",
+          "refdes": "J1"
+        },
+        {
+          "pad_number": "A12",
+          "pin_name": "GND",
+          "refdes": "J1"
+        },
+        {
+          "pad_number": "B1",
+          "pin_name": "GND",
+          "refdes": "J1"
+        },
+        {
+          "pad_number": "B4",
+          "pin_name": "GND",
+          "refdes": "J1"
+        },
+        {
+          "pad_number": "B12",
+          "pin_name": "GND",
+          "refdes": "J1"
+        },
+        {
+          "pad_number": "SHIELD",
+          "pin_name": "GND",
+          "refdes": "J1"
+        },
+        {
+          "pad_number": "2",
+          "pin_name": "PAD2",
+          "refdes": "R_CC1"
+        },
+        {
+          "pad_number": "2",
+          "pin_name": "PAD2",
+          "refdes": "R_CC2"
+        },
+        {
+          "pad_number": "2",
+          "pin_name": "GND",
+          "refdes": "U2"
+        }
+      ]
+    },
+    "USB_CC1": {
+      "locked": false,
+      "name": "USB_CC1",
+      "net_class": "SIGNAL",
+      "nodes": [
+        {
+          "pad_number": "A5",
+          "pin_name": "USB_CC1",
+          "refdes": "J1"
+        },
+        {
+          "pad_number": "1",
+          "pin_name": "PAD1",
+          "refdes": "R_CC1"
+        }
+      ]
+    },
+    "USB_CC2": {
+      "locked": false,
+      "name": "USB_CC2",
+      "net_class": "SIGNAL",
+      "nodes": [
+        {
+          "pad_number": "B5",
+          "pin_name": "USB_CC2",
+          "refdes": "J1"
+        },
+        {
+          "pad_number": "1",
+          "pin_name": "PAD1",
+          "refdes": "R_CC2"
+        }
+      ]
+    },
+    "USB_DM": {
+      "locked": false,
+      "name": "USB_DM",
+      "net_class": "SIGNAL",
+      "nodes": [
+        {
+          "pad_number": "A7",
+          "pin_name": "USB_D-",
+          "refdes": "J1"
+        },
+        {
+          "pad_number": "B7",
+          "pin_name": "USB_D-",
+          "refdes": "J1"
+        }
+      ]
+    },
+    "USB_DP": {
+      "locked": false,
+      "name": "USB_DP",
+      "net_class": "SIGNAL",
+      "nodes": [
+        {
+          "pad_number": "A6",
+          "pin_name": "USB_D+",
+          "refdes": "J1"
+        },
+        {
+          "pad_number": "B6",
+          "pin_name": "USB_D+",
+          "refdes": "J1"
+        }
+      ]
+    },
+    "VBUS_5V": {
+      "locked": true,
+      "name": "VBUS_5V",
+      "net_class": "SIGNAL",
+      "nodes": [
+        {
+          "pad_number": "A9",
+          "pin_name": "VBUS",
+          "refdes": "J1"
+        },
+        {
+          "pad_number": "B9",
+          "pin_name": "VBUS",
+          "refdes": "J1"
+        },
+        {
+          "pad_number": "1",
+          "pin_name": "VIN",
+          "refdes": "U2"
+        }
+      ]
+    },
+    "VCC_3V3": {
+      "locked": true,
+      "name": "VCC_3V3",
+      "net_class": "SIGNAL",
+      "nodes": [
+        {
+          "pad_number": "4",
+          "pin_name": "VOUT",
+          "refdes": "U2"
+        }
+      ]
+    }
+  },
+  "power_rails": [
+    {
+      "freq_hz": null,
+      "iout_max_a": 0.25,
+      "rail_name": "VCC_3V3",
+      "ripple_max_mv": 50,
+      "temp_max_c": 85,
+      "temp_min_c": -40,
+      "transient_overshoot_max_mv": 150,
+      "vin_max_v": 5.25,
+      "vin_min_v": 4.75,
+      "vin_nom_v": 5,
+      "vout_nom_v": 3.3,
+      "vout_tol_pct": 5
+    }
+  ],
+  "project_id": "case2_hazardous_datasheet_veto",
+  "revision": "1.0",
+  "source_path": null
+}

@@ -1,0 +1,355 @@
+{
+  "author": "circuitguard",
+  "baseline_digest": "ab52b3036d911c8358d59e20bc26d547fc410e7f6874f154798e847ab308283f",
+  "evidence_bundle_id": null,
+  "metadata": {},
+  "operations": [
+    {
+      "net_assignments": {
+        "I2C1_SCL": "I2C1_SCL",
+        "I2C1_SDA": "I2C1_SDA"
+      },
+      "op_type": "pin_remap",
+      "pin_mapping": {
+        "BOOT0": "44",
+        "I2C1_SCL": "29",
+        "I2C1_SDA": "30",
+        "NRST": "7",
+        "RS485_DE": "18",
+        "RS485_RX": "17",
+        "RS485_TX": "16",
+        "SWCLK": "38",
+        "SWDIO": "37",
+        "UART1_RX": "43",
+        "UART1_TX": "42",
+        "USB_DM": "15",
+        "USB_DP": "14",
+        "VDDA": "47",
+        "VDD_1": "1",
+        "VDD_2": "8",
+        "VDD_3": "24",
+        "VDD_4": "36",
+        "VSS_23": "23",
+        "VSS_35": "35",
+        "VSS_48": "48",
+        "VSS_9": "9",
+        "XTAL_1": "26",
+        "XTAL_2": "27"
+      },
+      "preserve_locked_nets": true,
+      "rationale": "Assign MCU I2C1_SCL/I2C1_SDA without changing locked nets.",
+      "refdes": "U3"
+    },
+    {
+      "evidence_ids": [],
+      "interface_type": "i2c",
+      "module_id": "M4_SENSOR_I2C",
+      "net_connections": {
+        "GND_SENS": [
+          {
+            "pad_number": "4",
+            "pin_name": "GND_SENS",
+            "refdes": "U4_SENS"
+          },
+          {
+            "pad_number": "2",
+            "pin_name": "PAD2",
+            "refdes": "C_SENS"
+          }
+        ],
+        "I2C1_SCL": [
+          {
+            "pad_number": "29",
+            "pin_name": "I2C1_SCL",
+            "refdes": "U3"
+          },
+          {
+            "pad_number": "6",
+            "pin_name": "SCL",
+            "refdes": "U4_SENS"
+          },
+          {
+            "pad_number": "2",
+            "pin_name": "PAD2",
+            "refdes": "R_SCL"
+          }
+        ],
+        "I2C1_SDA": [
+          {
+            "pad_number": "30",
+            "pin_name": "I2C1_SDA",
+            "refdes": "U3"
+          },
+          {
+            "pad_number": "1",
+            "pin_name": "SDA",
+            "refdes": "U4_SENS"
+          },
+          {
+            "pad_number": "2",
+            "pin_name": "PAD2",
+            "refdes": "R_SDA"
+          }
+        ],
+        "VCC_3V3_SENS": [
+          {
+            "pad_number": "5",
+            "pin_name": "VDD",
+            "refdes": "U4_SENS"
+          },
+          {
+            "pad_number": "1",
+            "pin_name": "PAD1",
+            "refdes": "R_SCL"
+          },
+          {
+            "pad_number": "1",
+            "pin_name": "PAD1",
+            "refdes": "R_SDA"
+          },
+          {
+            "pad_number": "1",
+            "pin_name": "PAD1",
+            "refdes": "C_SENS"
+          }
+        ]
+      },
+      "new_components": [
+        {
+          "attributes": {},
+          "chirality": "CCW",
+          "footprint": "Sensor_SMD:DFN-8",
+          "layer": "TOP",
+          "lcsc_part": "C78772",
+          "lcsc_tier": "EXTENDED",
+          "mpn": "SHT30-DIS-B",
+          "package": "DFN-8",
+          "pin_1_quadrant": "Q2",
+          "pin_map": {
+            "ADDR": "2",
+            "ALERT": "3",
+            "GND_SENS": "4",
+            "NC7": "7",
+            "NC8": "8",
+            "SCL": "6",
+            "SDA": "1",
+            "VDD": "5"
+          },
+          "pins": {
+            "1": {
+              "direction": "BIDIR",
+              "net": "I2C1_SDA",
+              "pin_name": "SDA",
+              "pin_number": "1",
+              "required": true,
+              "voltage_max_v": null
+            },
+            "2": {
+              "direction": "BIDIR",
+              "net": null,
+              "pin_name": "ADDR",
+              "pin_number": "2",
+              "required": true,
+              "voltage_max_v": null
+            },
+            "3": {
+              "direction": "BIDIR",
+              "net": null,
+              "pin_name": "ALERT",
+              "pin_number": "3",
+              "required": true,
+              "voltage_max_v": null
+            },
+            "4": {
+              "direction": "BIDIR",
+              "net": "GND_SENS",
+              "pin_name": "GND_SENS",
+              "pin_number": "4",
+              "required": true,
+              "voltage_max_v": null
+            },
+            "5": {
+              "direction": "POWER_IN",
+              "net": "VCC_3V3_SENS",
+              "pin_name": "VDD",
+              "pin_number": "5",
+              "required": true,
+              "voltage_max_v": null
+            },
+            "6": {
+              "direction": "BIDIR",
+              "net": "I2C1_SCL",
+              "pin_name": "SCL",
+              "pin_number": "6",
+              "required": true,
+              "voltage_max_v": null
+            },
+            "7": {
+              "direction": "BIDIR",
+              "net": null,
+              "pin_name": "NC7",
+              "pin_number": "7",
+              "required": true,
+              "voltage_max_v": null
+            },
+            "8": {
+              "direction": "BIDIR",
+              "net": null,
+              "pin_name": "NC8",
+              "pin_number": "8",
+              "required": true,
+              "voltage_max_v": null
+            }
+          },
+          "ratings": {},
+          "refdes": "U4_SENS",
+          "rotation_deg": 0,
+          "value": null
+        },
+        {
+          "attributes": {},
+          "chirality": "CCW",
+          "footprint": "0603",
+          "layer": "TOP",
+          "lcsc_part": "C23162",
+          "lcsc_tier": "BASIC",
+          "mpn": "RC06034.7k",
+          "package": "0603",
+          "pin_1_quadrant": "Q2",
+          "pin_map": {
+            "PAD1": "1",
+            "PAD2": "2"
+          },
+          "pins": {
+            "1": {
+              "direction": "BIDIR",
+              "net": "VCC_3V3_SENS",
+              "pin_name": "PAD1",
+              "pin_number": "1",
+              "required": true,
+              "voltage_max_v": null
+            },
+            "2": {
+              "direction": "BIDIR",
+              "net": "I2C1_SCL",
+              "pin_name": "PAD2",
+              "pin_number": "2",
+              "required": true,
+              "voltage_max_v": null
+            }
+          },
+          "ratings": {},
+          "refdes": "R_SCL",
+          "rotation_deg": 0,
+          "value": "4.7k"
+        },
+        {
+          "attributes": {},
+          "chirality": "CCW",
+          "footprint": "0603",
+          "layer": "TOP",
+          "lcsc_part": "C23162",
+          "lcsc_tier": "BASIC",
+          "mpn": "RC06034.7k",
+          "package": "0603",
+          "pin_1_quadrant": "Q2",
+          "pin_map": {
+            "PAD1": "1",
+            "PAD2": "2"
+          },
+          "pins": {
+            "1": {
+              "direction": "BIDIR",
+              "net": "VCC_3V3_SENS",
+              "pin_name": "PAD1",
+              "pin_number": "1",
+              "required": true,
+              "voltage_max_v": null
+            },
+            "2": {
+              "direction": "BIDIR",
+              "net": "I2C1_SDA",
+              "pin_name": "PAD2",
+              "pin_number": "2",
+              "required": true,
+              "voltage_max_v": null
+            }
+          },
+          "ratings": {},
+          "refdes": "R_SDA",
+          "rotation_deg": 0,
+          "value": "4.7k"
+        },
+        {
+          "attributes": {},
+          "chirality": "CCW",
+          "footprint": "0603",
+          "layer": "TOP",
+          "lcsc_part": "C14663",
+          "lcsc_tier": "BASIC",
+          "mpn": "CL0603100nF",
+          "package": "0603",
+          "pin_1_quadrant": "Q2",
+          "pin_map": {
+            "PAD1": "1",
+            "PAD2": "2"
+          },
+          "pins": {
+            "1": {
+              "direction": "BIDIR",
+              "net": "VCC_3V3_SENS",
+              "pin_name": "PAD1",
+              "pin_number": "1",
+              "required": true,
+              "voltage_max_v": null
+            },
+            "2": {
+              "direction": "BIDIR",
+              "net": "GND_SENS",
+              "pin_name": "PAD2",
+              "pin_number": "2",
+              "required": true,
+              "voltage_max_v": null
+            }
+          },
+          "ratings": {},
+          "refdes": "C_SENS",
+          "rotation_deg": 0,
+          "value": "100nF"
+        }
+      ],
+      "new_nets": [
+        {
+          "locked": false,
+          "name": "I2C1_SCL",
+          "net_class": "SIGNAL",
+          "nodes": []
+        },
+        {
+          "locked": false,
+          "name": "I2C1_SDA",
+          "net_class": "SIGNAL",
+          "nodes": []
+        },
+        {
+          "locked": false,
+          "name": "VCC_3V3_SENS",
+          "net_class": "SIGNAL",
+          "nodes": []
+        },
+        {
+          "locked": false,
+          "name": "GND_SENS",
+          "net_class": "SIGNAL",
+          "nodes": []
+        }
+      ],
+      "op_type": "add_module_interface",
+      "power_rails": [],
+      "rationale": "Add SHT30-DIS-B with Basic pull-ups and local decoupling."
+    }
+  ],
+  "patch_id": "eco-mcu-sensor-interface",
+  "project_id": "case3_mcu_sensor_interface_eco",
+  "summary": "Add CH32V203C8T6 to SHT30-DIS-B I2C interface"
+}

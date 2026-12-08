@@ -1,0 +1,153 @@
+{
+  "board_name": "DFM autofix demonstration",
+  "components": [
+    {
+      "clearance_to_nearest_mm": 0.11,
+      "lcsc_part": "C25804",
+      "min_pad_mask_dam_mm": 0.06,
+      "mpn": "RC060310k",
+      "package": "0603",
+      "part_tier": "BASIC",
+      "refdes": "R_GEOM",
+      "silkscreen_to_pad_mm": 0.08,
+      "solder_mask_expansion_mm": 0.08,
+      "value": "10k"
+    },
+    {
+      "ambient_temp_c": 25.0,
+      "iout_a": 0.1,
+      "lcsc_part": "C999001",
+      "mpn": "RC06035.1k",
+      "package": "0603",
+      "part_tier": "EXTENDED",
+      "refdes": "R_CC1",
+      "value": "5.1k",
+      "vin_v": 5.0
+    },
+    {
+      "ambient_temp_c": 25.0,
+      "iout_a": 0.1,
+      "lcsc_part": "C999002",
+      "mpn": "CL0603100nF",
+      "package": "0603",
+      "part_tier": "EXTENDED",
+      "refdes": "C_DEC1",
+      "value": "100nF",
+      "vin_v": 3.3
+    },
+    {
+      "ambient_temp_c": 25.0,
+      "iout_a": 0.1,
+      "lcsc_part": "C999003",
+      "mpn": "CL080510uF",
+      "package": "0805",
+      "part_tier": "EXTENDED",
+      "refdes": "C_BULK",
+      "value": "10uF",
+      "vin_v": 5.0
+    },
+    {
+      "ambient_temp_c": 25.0,
+      "iout_a": 0.25,
+      "lcsc_part": "C460283",
+      "locked": true,
+      "mpn": "TLV1117LV33DCYR",
+      "package": "SOT-223",
+      "part_tier": "EXTENDED",
+      "refdes": "U_LOCK",
+      "value": "3.3V",
+      "vin_v": 5.0
+    }
+  ],
+  "height_mm": 40.0,
+  "locked_nets": [
+    "GND",
+    "VBUS_5V",
+    "VCC_3V3"
+  ],
+  "locked_refdes": [
+    "U_LOCK"
+  ],
+  "netlist_edges": [
+    [
+      "R_GEOM",
+      "1",
+      "NET1"
+    ],
+    [
+      "R_GEOM",
+      "2",
+      "GND"
+    ],
+    [
+      "R_CC1",
+      "1",
+      "NET2"
+    ],
+    [
+      "R_CC1",
+      "2",
+      "GND"
+    ],
+    [
+      "C_DEC1",
+      "1",
+      "NET3"
+    ],
+    [
+      "C_DEC1",
+      "2",
+      "GND"
+    ],
+    [
+      "C_BULK",
+      "1",
+      "NET4"
+    ],
+    [
+      "C_BULK",
+      "2",
+      "GND"
+    ],
+    [
+      "U_LOCK",
+      "1",
+      "NET5"
+    ],
+    [
+      "U_LOCK",
+      "2",
+      "GND"
+    ]
+  ],
+  "tracks": [
+    {
+      "clearance_to_nearest_mil": 3.8,
+      "id": "T_NARROW",
+      "net": "NET1",
+      "width_mil": 2.8
+    },
+    {
+      "clearance_to_nearest_mil": 8.0,
+      "id": "T_OK",
+      "net": "NET2",
+      "width_mil": 5.0
+    }
+  ],
+  "vias": [
+    {
+      "capped": false,
+      "diameter_mm": 0.6,
+      "drill_mm": 0.3,
+      "id": "V_POFV",
+      "in_pad": true,
+      "net": "NET3",
+      "pad_refdes": [
+        "C_DEC1"
+      ],
+      "x_mm": 20.0,
+      "y_mm": 20.0
+    }
+  ],
+  "width_mm": 50.0
+}
