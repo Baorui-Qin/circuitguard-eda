@@ -11,6 +11,10 @@ from .client import (
     parse_bom_csv,
     parse_protel2_netlist,
 )
+from .synthesized_exporter import (
+    build_eda_exporter_callback,
+    export_synthesized_design_to_eprj3,
+)
 from .watchdog import (
     ApiWatchdog,
     WatchdogEvent,
@@ -35,6 +39,8 @@ __all__ = [
     "WatchdogEvent",
     "WatchdogPolicyError",
     "WatchdogTimeoutError",
+    "build_eda_exporter_callback",
+    "export_synthesized_design_to_eprj3",
     "inspect_project",
     "parse_bom_csv",
     "parse_protel2_netlist",

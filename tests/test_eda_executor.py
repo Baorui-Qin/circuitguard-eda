@@ -3,25 +3,36 @@
 from __future__ import annotations
 
 import ast
+import base64
+from contextlib import contextmanager
 from copy import deepcopy
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from importlib.util import resolve_name
+import json
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import Mock
 
 import pytest
 
-from circuitguard.contracts import verdict as token_module
+from circuitguard.contracts import (
+    ExportedBoardSnapshot,
+    PhysicalBomRow,
+    PhysicalNetlistRow,
+    verdict as token_module,
+)
 from circuitguard.contracts.verdict import issue_release_token
 from circuitguard.eda import (
     DEFAULT_LCEDA_EXE,
     ApiWatchdog,
+    EdaBridgeError,
     IsolatedWorkspace,
     LCEDAProBridge,
     WatchdogEvent,
     WatchdogPolicyError,
+    build_eda_exporter_callback,
+    export_synthesized_design_to_eprj3,
     parse_bom_csv,
     parse_protel2_netlist,
 )
@@ -316,6 +327,52 @@ def test_parse_bom_expands_comma_separated_multiple_refdes():
     assert all(row.mpn == "RC0603" and row.lcsc_part == "C25804" for row in rows)
     assert all(row.package == "" and row.footprint == "R0603" for row in rows)
     assert all(row.value == "10k" and row.layer == "TOP" for row in rows)
+
+
+@pytest.mark.parametrize("footprint,supplier_part,expected_mpn", [
+    ("HDR-F_2.54_1x4P", "", "HDR-F_2.54_1x4P"),
+    ("", "C2718488", "C2718488"),
+])
+def test_parse_bom_falls_back_to_footprint_or_supplier_part(footprint, supplier_part, expected_mpn):
+    rows = parse_bom_csv(
+        "Designator,Comment,Manufacturer Part,Supplier Part,Footprint,Value\n"
+        f'"J1,J2",,,{supplier_part},{footprint},\n'
+    )
+    assert [row.refdes for row in rows] == ["J1", "J2"]
+    assert all(row.mpn == expected_mpn for row in rows)
+    assert all(row.lcsc_part == (supplier_part or None) for row in rows)
+    assert all(row.footprint == footprint and row.value is None for row in rows)
+
+
+def test_invoke_inlines_large_args_to_avoid_windows_cli_limit(monkeypatch):
+    bridge = LCEDAProBridge()
+    args = {"payload": "x" * 10001, "label": "电阻"}
+    commands = []
+
+    def fake_run(command, **kwargs):
+        commands.append(command)
+        assert "--args" not in command
+        code_file = Path(command[command.index("--code-file") + 1])
+        assert code_file.is_file()
+        source = code_file.read_text(encoding="utf-8")
+        prefix = "const __CG_ARGS__ = "
+        assert source.startswith(prefix)
+        declaration, rewritten_source = source.split("\n", 1)
+        assert json.loads(declaration[len(prefix):-1]) == args
+        assert "__CG_ARGS__" in rewritten_source
+        assert "__CLI__.args" not in source
+        return SimpleNamespace(returncode=0, stdout='{"value": "ok"}', stderr="")
+
+    monkeypatch.setattr("circuitguard.eda.client.subprocess.run", fake_run)
+
+    result = bridge.invoke(
+        "mock-session",
+        "const { payload } = __CLI__.args;\nreturn payload;",
+        args=args,
+    )
+
+    assert result == "ok"
+    assert len(commands) == 1
 
 
 def test_inspect_project_uses_disk_fallback(monkeypatch):
@@ -679,3 +736,271 @@ def test_live_lceda_pro_doctor_mode_and_cold_reopen():
     assert len(report["unique_net_hashes"]) == 1
     assert len(report["unique_bom_hashes"]) == 1
     assert report["snapshot"].reopen_count == 2
+
+
+def test_export_synthesized_design_to_eprj3_fails_closed_when_unavailable(tmp_path):
+    output_dir = tmp_path / "export"
+    bridge = SimpleNamespace(is_available=Mock(return_value=False))
+
+    with pytest.raises(EdaBridgeError, match="LCEDA Pro is unavailable"):
+        export_synthesized_design_to_eprj3(
+            {"project_name": "unavailable"},
+            [],
+            {"board_width_mm": 30, "board_height_mm": 20, "placements": []},
+            output_dir,
+            bridge=bridge,
+        )
+
+    bridge.is_available.assert_called_once_with()
+    assert not output_dir.exists()
+    assert list(tmp_path.iterdir()) == []
+
+
+def test_export_synthesized_design_to_eprj3_with_mock_bridge_and_callback(tmp_path):
+    design_ir = {
+        "project_name": "mock-synthesized",
+        "locked_nets": ["VCC", "GND"],
+        "components": [
+            {
+                "refdes": "R1", "mpn": "10k", "lcsc_part": "C25804",
+                "category": "resistor", "package": "0603",
+                "pins": {"1": {"pad_number": "1", "pin_name": "A"},
+                         "2": {"pad_number": "2", "pin_name": "K"}},
+            },
+            {
+                "refdes": "R2", "mpn": "10k", "lcsc_part": "C25804",
+                "category": "resistor", "package": "0603",
+                "pins": {"1": {"pad_number": "1", "pin_name": "A"},
+                         "2": {"pad_number": "2", "pin_name": "K"}},
+            },
+        ],
+        "pin_connections": [
+            {"refdes": "R1", "pad_number": "1", "net": "VCC"},
+            {"refdes": "R1", "pad_number": "2", "net": "GND"},
+            {"refdes": "R2", "pad_number": "1", "net": "VCC"},
+            {"refdes": "R2", "pad_number": "2", "net": "GND"},
+        ],
+    }
+    bom = [
+        {"refdes": "R1", "mpn": "10k", "lcsc_part": "C25804", "package": "0603"},
+        {"refdes": "R2", "mpn": "10k", "lcsc_part": "C25804", "package": "0603"},
+    ]
+    placement_contract = {
+        "board_width_mm": 30,
+        "board_height_mm": 20,
+        "placements": [
+            {"refdes": "R1", "x_mm": 10, "y_mm": 10, "side": "TOP", "rotation_deg": 0},
+            {"refdes": "R2", "x_mm": 20, "y_mm": 10, "side": "TOP", "rotation_deg": 90},
+        ],
+    }
+    calls = []
+    fail_export = False
+    lceda_projects = tmp_path / "lceda-home" / "LCEDA-Pro" / "projects"
+
+    @contextmanager
+    def session(project_path, *, headless=True):
+        calls.append(("session", project_path, headless))
+        yield "mock-session"
+
+    def invoke(session_id, source, *, args, timeout_ms):
+        calls.append(("invoke", session_id, source, args, timeout_ms))
+        if "dmt_Project.createProject" in source:
+            project_dir = lceda_projects / args["project_name"]
+            project_dir.mkdir(parents=True)
+            project_path = project_dir / f"{args['project_name']}.eprj3"
+            project_path.write_text("{}", encoding="utf-8")
+            return {
+                "projectId": "mock-project",
+                "schematicName": "Schematic",
+                "pageName": "Sheet1",
+                "pageUuid": "mock-page",
+                "pcbUuid": "mock-pcb",
+                "sysLib": "mock-library",
+                "createdPath": str(project_path),
+                "projectFolder": str(project_dir),
+                "projectsRoot": str(lceda_projects),
+            }
+        if "sch_SourcePrimitiveComponent.add" in source:
+            return {
+                "primitiveId": f"mock-{args['component']['refdes']}",
+                "pins": [{"padNumber": "1", "x": 0, "y": 0},
+                         {"padNumber": "2", "x": 100, "y": 0}],
+            }
+        if "sch_Document.save" in source:
+            return {"result": {"passed": True}}
+        if "pcb_ManufactureData.getGerberFile" in source:
+            if fail_export:
+                raise EdaBridgeError("mock PCB export failure")
+            encoded = {
+                "gerber": b"mock gerber zip",
+                "bom": b"Designator,MPN\nR1,10k\nR2,10k\n",
+                "pickAndPlace": b"Designator,X,Y\nR1,10,10\nR2,20,10\n",
+                "netlist": b"[ R1-1 VCC ]\n[ R1-2 GND ]\n",
+            }
+            return {
+                "pcbDrc": {"passed": True},
+                "pcbDrcPassed": True,
+                **{key: base64.b64encode(value).decode("ascii")
+                   for key, value in encoded.items()},
+            }
+        return {}
+
+    def cold_reopen_verify(project_path, *, runs, headless):
+        calls.append(("cold_reopen_verify", project_path, runs, headless))
+        assert Path(project_path).is_file()
+        snapshot = ExportedBoardSnapshot(
+            project_id="mock-synthesized",
+            board_digest="a" * 64,
+            netlist=[
+                PhysicalNetlistRow("R1", "1", "VCC"),
+                PhysicalNetlistRow("R1", "2", "GND"),
+                PhysicalNetlistRow("R2", "1", "VCC"),
+                PhysicalNetlistRow("R2", "2", "GND"),
+            ],
+            bom=[PhysicalBomRow("R1", "10k", "C25804", "0603"),
+                 PhysicalBomRow("R2", "10k", "C25804", "0603")],
+            locked_nets=["VCC", "GND"],
+            reopen_count=runs,
+        )
+        return {
+            "deterministic": True,
+            "unique_net_hashes": ["b" * 64],
+            "unique_bom_hashes": ["c" * 64],
+            "snapshot": snapshot,
+        }
+
+    bridge = SimpleNamespace(
+        is_available=Mock(return_value=True),
+        session=session,
+        invoke=invoke,
+        cold_reopen_verify=cold_reopen_verify,
+        watchdog=SimpleNamespace(default_timeout_s=5, autoroute_timeout_s=10),
+    )
+    output_dir = tmp_path / "export"
+    report = export_synthesized_design_to_eprj3(
+        design_ir, bom, placement_contract, output_dir,
+        bridge=bridge, cold_reopen_runs=2,
+    )
+
+    bridge.is_available.assert_called_once_with()
+    from circuitguard.eda.synthesized_exporter import _ADD_COMPONENT_JS, _WIRE_SCHEMATIC_JS
+
+    assert "headerMatch" in _ADD_COMPONENT_JS
+    assert "part.otherProperty" in _ADD_COMPONENT_JS
+    assert "HMT-2.54-1*4PM" in _ADD_COMPONENT_JS
+    assert "(side === 'top' || side === 'bottom') ? x : x + 20" in _WIRE_SCHEMATIC_JS
+    import_calls = [
+        call for call in calls
+        if call[0] == "invoke" and "eda.pcb_Document.importChanges(undefined, true);" in call[2]
+    ]
+    assert len(import_calls) == 1
+    artifact_names = [
+        "gerber.zip", "bom_eda.csv", "cpl_eda.csv", "netlist.net", "live_export_report.json",
+    ]
+    for name in artifact_names:
+        assert (output_dir / name).is_file()
+        assert (output_dir / name).stat().st_size > 0
+    eprj3_files = list((output_dir / "mock-synthesized_eprj3").rglob("*.eprj3"))
+    assert len(eprj3_files) == 1
+    assert eprj3_files[0].is_file()
+    assert report["delivered"] is True
+    assert report["project_name"] == "mock-synthesized"
+    assert report["cold_reopen_deterministic"] is True
+    assert len(report["exported_netlist_rows"]) == 4
+    assert len(report["exported_bom_rows"]) == 2
+    assert report["sch_drc_passed"] is True
+    assert report["pcb_drc_passed"] is True
+    assert ("cold_reopen_verify", Path(report["eprj3_path"]), 2, True) in calls
+
+    wire_calls = [
+        call for call in calls
+        if call[0] == "invoke" and "sch_SourcePrimitiveAttribute.addNetLabel" in call[2]
+    ]
+    assert len(wire_calls) == 1
+    _, _, wire_source, wire_args, _ = wire_calls[0]
+    assert wire_args["components"][0]["expected_pins"] == [
+        {"pad_number": "1", "pin_name": "A"},
+        {"pad_number": "2", "pin_name": "K"},
+    ]
+    assert "component.expected_pins" in wire_source
+
+    callback = build_eda_exporter_callback(bridge=bridge, cold_reopen_runs=2)
+    design = SimpleNamespace(
+        circuit_ir=design_ir, bom=bom, placement_contract=placement_contract,
+    )
+    artifacts = callback(design, tmp_path / "callback")
+    assert set(artifacts) == {
+        "eprj3", "gerber", "bom_eda", "cpl_eda", "netlist", "live_export_report",
+    }
+    assert all(isinstance(path, Path) and path.is_file() for path in artifacts.values())
+
+    create_calls = [
+        call for call in calls
+        if call[0] == "invoke" and "dmt_Project.createProject" in call[2]
+    ]
+    assert len(create_calls) == 2
+    first_create_args = create_calls[0][3]
+    callback_create_args = create_calls[1][3]
+    for create_args in (first_create_args, callback_create_args):
+        assert create_args["project_name"].startswith("mock-synthesized_")
+        assert create_args["slug"].startswith("mock-synthesized-")
+    assert first_create_args["project_name"] != callback_create_args["project_name"]
+    assert first_create_args["slug"] != callback_create_args["slug"]
+    assert first_create_args["staging_project_dir"] != callback_create_args["staging_project_dir"]
+    assert not list(lceda_projects.iterdir())
+
+    fail_export = True
+    with pytest.raises(EdaBridgeError, match="mock PCB export failure"):
+        export_synthesized_design_to_eprj3(
+            design_ir, bom, placement_contract, tmp_path / "failed-export",
+            bridge=bridge, cold_reopen_runs=2,
+        )
+    assert not list(lceda_projects.iterdir())
+
+
+@pytest.mark.skipif(not DEFAULT_LCEDA_EXE.is_file(), reason="LCEDA Pro 4.1+ not installed")
+def test_live_export_synthesized_design_to_eprj3(tmp_path):
+    circuit_ir = CircuitIR(
+        project_id="live-two-resistors",
+        board_name="Live two resistors",
+        components={
+            "R1": _component("R1", "10k", [("1", "A", "VCC"), ("2", "K", "GND")]),
+            "R2": _component("R2", "10k", [("1", "A", "VCC"), ("2", "K", "GND")]),
+        },
+        nets={
+            "VCC": NetIR("VCC", nodes=[NetNode("R1", "1", "A"), NetNode("R2", "1", "A")]),
+            "GND": NetIR("GND", locked=True,
+                         nodes=[NetNode("R1", "2", "K"), NetNode("R2", "2", "K")]),
+        },
+        locked_nets=["VCC", "GND"],
+    )
+    bom = [
+        {"refdes": "R1", "mpn": "10k", "lcsc_part": "C21190", "package": "0603"},
+        {"refdes": "R2", "mpn": "10k", "lcsc_part": "C25804", "package": "0603"},
+    ]
+    placement_contract = {
+        "board_width_mm": 30,
+        "board_height_mm": 20,
+        "placements": [
+            {"refdes": "R1", "x_mm": 10, "y_mm": 10, "side": "TOP", "rotation_deg": 0},
+            {"refdes": "R2", "x_mm": 20, "y_mm": 10, "side": "TOP", "rotation_deg": 0},
+        ],
+    }
+
+    report = export_synthesized_design_to_eprj3(
+        circuit_ir, bom, placement_contract, tmp_path / "export",
+        bridge=LCEDAProBridge(), cold_reopen_runs=1, autoroute=True,
+    )
+
+    assert Path(report["eprj3_path"]).is_file()
+    assert report["eprj3_path"].endswith(".eprj3")
+    for key in ("gerber_path", "bom_path", "cpl_path"):
+        path = Path(report[key])
+        assert path.is_file()
+        assert path.stat().st_size > 0
+    assert report["gerber_path"].endswith(".zip")
+    assert report["bom_path"].endswith(".csv")
+    assert report["cpl_path"].endswith(".csv")
+    assert report["sch_drc_passed"] is True
+    assert report["pcb_drc_passed"] is True
+    assert report["cold_reopen_deterministic"] is True

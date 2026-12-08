@@ -132,7 +132,7 @@ def parse_bom_csv(bom_text: str) -> list[PhysicalBomRow]:
         for index, name in columns.items():
             fields[name] = values[index].strip() if index < len(values) else ""
         refdeses = [item.strip() for item in re.split(r"[,;\s]+", fields["designators"]) if item.strip()]
-        mpn = fields.get("mpn", "") or fields.get("value", "")
+        mpn = fields.get("mpn", "") or fields.get("value", "") or fields.get("footprint", "") or fields.get("lcsc_part", "")
         if not refdeses or not mpn:
             continue
         layer = fields.get("layer", "TOP").upper()
@@ -478,7 +478,13 @@ return { state: st, ready: st === 'ready' && !!(info && info.data && info.data[0
         self.watchdog.guard_js_source(js_code)
         if timeout_ms <= 0:
             raise ValueError("timeout_ms must be positive")
+        encoded_args = json.dumps(args, ensure_ascii=False) if args is not None else None
         source = js_code
+        if encoded_args is not None and len(encoded_args) > 4000:
+            safe_args = json.dumps(args, ensure_ascii=True)
+            source = f"const __CG_ARGS__ = {safe_args};\n" + re.sub(
+                r"\b__CLI__\.args\b", "__CG_ARGS__", source,
+            )
         with tempfile.TemporaryDirectory(prefix="circuitguard-js-") as temporary:
             code_file = Path(temporary) / "invoke.js"
             code_file.write_text(source, encoding="utf-8")
@@ -487,8 +493,8 @@ return { state: st, ready: st === 'ready' && !!(info && info.data && info.data[0
                 "--code-file", str(code_file).replace("\\", "/"),
                 "--timeout", str(timeout_ms),
             ]
-            if args is not None:
-                command.extend(["--args", json.dumps(args, ensure_ascii=False)])
+            if encoded_args is not None and len(encoded_args) <= 4000:
+                command.extend(["--args", encoded_args])
             started = time.monotonic()
             result = self.run_cli(
                 command,
