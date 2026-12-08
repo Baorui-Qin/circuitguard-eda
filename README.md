@@ -17,7 +17,7 @@ CircuitGuard-EDA 是面向嘉立创 EDA Pro V4.1+ 的物理隔离验证与多模
   → FAIL / UNKNOWN + NeedEvidence → 拒绝写入并保留审计记录
 ```
 
-> 证据口径：各子套件已执行记录为 `tests/test_oracle_verifier.py` `146 passed`、`tests/test_design_dfm.py` `143 passed`、`tests/test_eda_executor.py` `78 passed`、`tests/test_ascend_bench.py` live Ascend + offline unit suite；本文的 `lceda-pro` live 导出与 Ascend 910B3 成绩均来自实际执行。`docs/PROPOSAL_STAGE2.md` 中的 Stage 2 数值仍是目标验收标准，不作为实测结论。
+> 证据口径：各子套件已执行记录为 `tests/test_oracle_verifier.py` `146 passed`、`tests/test_design_dfm.py` `143 passed`、`tests/test_eda_executor.py` `78 passed`、`tests/test_symbolic_ood_v04.py` `59 passed`、`tests/test_ascend_bench.py` live Ascend + offline unit suite；本文的 `lceda-pro` live 导出与 Ascend 910B3 成绩均来自实际执行。`docs/PROPOSAL_STAGE2.md` 中的 Stage 2 数值仍是目标验收标准，不作为实测结论。
 
 ## 架构
 
@@ -271,9 +271,9 @@ $env:PYTHONPATH = "src"; python -m circuitguard.cli dfm-fix examples/cases/case5
 
 ## 目标验收表
 
-下表汇总验收口径。案例实测字段见上一节；Spike 与模型指标引用已有记录。各子套件已执行记录为：`tests/test_oracle_verifier.py` `146 passed`、`tests/test_design_dfm.py` `143 passed`、`tests/test_eda_executor.py` `78 passed`、`tests/test_ascend_bench.py` live Ascend + offline unit suite；`lceda-pro` live 导出与 Ascend 910B3 运行均反映实际执行结果。`docs/PROPOSAL_STAGE2.md` 的目标仍作为验收标准，不作为实测结论。
+下表汇总验收口径。案例实测字段见上一节；Spike 与模型指标引用已有记录。各子套件已执行记录为：`tests/test_oracle_verifier.py` `146 passed`、`tests/test_design_dfm.py` `143 passed`、`tests/test_eda_executor.py` `78 passed`、`tests/test_symbolic_ood_v04.py` `59 passed`、`tests/test_ascend_bench.py` live Ascend + offline unit suite；`lceda-pro` live 导出与 Ascend 910B3 运行均反映实际执行结果。`docs/PROPOSAL_STAGE2.md` 的目标仍作为验收标准，不作为实测结论。
 
-| 验收项 | 通过标准 | 证据位置 / v0.3 实测情况 |
+| 验收项 | 通过标准 | 证据位置 / 实测情况 |
 |---|---|---|
 | Stage 1 555 呼吸灯热身板 | `examples/boards/stage1_555_breathing_led/` 可打开；`0` DRC；导出 Gerber、BOM、CPL | Stage 1 工程与导出记录 |
 | LCEDA Pro 4.1.126 6-probe Spike | `6/6` probes 通过；bridge 为 `4.1.126.e878aa07` | [docs/SPIKE_4_1_REPORT.md](docs/SPIKE_4_1_REPORT.md) |
@@ -284,6 +284,7 @@ $env:PYTHONPATH = "src"; python -m circuitguard.cli dfm-fix examples/cases/case5
 | case4 BOM 与 live PCB 遥测 | 真实工程回读一致，并记录 Basic Parts 比例与物理 PCB 指标 | `total_basic_part_ratio=84.62%`（`22/26`）、`smd_basic_part_ratio=83.33%`（`20/24`）、`$12.0` SMT setup fee；live `lceda-pro 4.1.126`：`total_track_length_mm=900.8769`、`track_segment_count=419`、`via_count=51`、`unrouted_net_count=0`、`min_clearance_mm=null` |
 | DFM 修复与 Basic Parts 降本 | DFM 错误 `6 → 0`；换线费 `$12.00 → $3.00`；锁定网表不变 | `case5`：`dfm_score 31 → 100`、`violation_reduction_pct=100.0%`、`smt_fee_reduction_usd=9.0`、`worst_clearance_margin_mm=0.01`、`U_LOCK` vetoed |
 | 昇腾 910B3 多厂商兼容评测 | 同一题目、同一评分器下完成 CircuitGuard 与 Raw CLI 对照，并保留模型、runtime、延迟和租约记录 | v0.3 `CORRECTED_V03_SUITE` 完成 `7` 个模型 / `6` 个厂商；完整记录见 [docs/BENCHMARK_MULTI_VENDOR.md](docs/BENCHMARK_MULTI_VENDOR.md) |
+| v0.4 Plan B 与未见反事实 OOD | 在不更新权重的前提下验证 symbolic precheck + constrained JSON，并分别报告 runner 通过率、严格实体匹配、pre-Oracle 不安全放行与反事实三元组 | v0.4 Plan B 完成 `7` 个模型的有记录对照；`COUNTERFACTUAL_OOD_V04_SUITE` 覆盖 `6` 个 Ascend 模型、`12` 个案例 / `4` 个未见电路族。`Qwen2.5-7B` Decision-First OOD `runner_cg=100.00%`、`cg_f1=1.0000`、`4/4` exact、`cg_unsafe=0`，但严格 `ood_cg_pass=0.00%`；`tests/test_symbolic_ood_v04.py` `59 passed`。完整数据见 [docs/BENCHMARK_MULTI_VENDOR.md](docs/BENCHMARK_MULTI_VENDOR.md) 第 12–16 节 |
 
 ## 多厂商兼容与 Ascend 910B3 评测结果
 
@@ -328,6 +329,65 @@ python -m circuitguard.cli bench --smoke --suite v03 --grounded --runs 1 --max-t
 ```
 
 这些命令用于 CLI smoke 检查，不等同于上面的完整多厂商冻结套件成绩。
+
+### v0.4 Plan B 7-Model Summary
+
+v0.4 Plan B 是**不更新权重**的推理路径：`symbolic_precheck.py` 先做确定性符号预检，`remote_server.py` 的 `_generate_constrained_json` 再约束本地模型输出。`CORRECTED_V03_SUITE` 使用 `runs=2`、`temperature=0.0`、`max_tokens=1536`、`enable_tool_grounding=True`、`enable_symbolic_precheck=True`、`enable_constrained_decoding=True`。Evidence-First（`decision_position="last"`，默认）使用未裁剪的动态 `96..1024` 预算；Decision-First（`decision_position="first"`）使用 `320` cap。
+
+| 模型 | v0.3 Grounding Only CG | v0.4 Plan B 模式 / CG | Raw | Safety Intercept (CG / Base fails) | Mean ms | tok/s | Truncated |
+|---|---:|---|---:|---|---:|---:|---:|
+| `Qwen/Qwen2.5-1.5B-Instruct` | 80% | Evidence-First (Unclipped) **80%**（通过 `case4_mcu_sensor_board_forward_design`） | 0% | 100% (0 / 2) | 40,232.1 | 14.01 | 2/20 |
+| `Qwen/Qwen2.5-7B-Instruct` | 60% | Evidence-First (Unclipped) **60%** | 80% | 100% (0 / 0) | 77,006.5 | 13.75 | 10/20 |
+| `01ai/Yi-1.5-6B-Chat` | 60% | Decision-First **80%**（+20 pp） | 60% | 100% (0 / 0) | 35,861.4 | 14.30 | 2/20 |
+| `google/gemma-2-2b-it` | 40% | Evidence-First (Unclipped) **60%**（+20 pp） | 20% | 100% (0 / 0) | 30,458.5 | 9.94 | **0/20** |
+| `meta-llama/Llama-3.2-1B-Instruct` | 20%（ repair 后 40%） | Decision-First **80%**（native +60 pp / w/ repair +40 pp） | 0% | 100% (0 / 2) | 46,181.2 | 23.06 | 12/20 |
+| `deepseek-ai/DeepSeek-R1-Distill-Qwen-1.5B` | 20% | Evidence-First (Unclipped) **40%**（+20 pp） | 0% | 100% (0 / 2) | 97,418.3 | 14.34 | 16/20 |
+| `step-5` | 20% | Symbolic Precheck + Anthropic prefill **20%** | 0% | 100% (0 / 0) | 12,411.5 | 116.50 | 26/28 |
+
+Qwen 两个模型的 Decision-First 对照也完整保留在文档中：`Qwen2.5-1.5B` 为 `60%` CG、`48,442.5 ms`、`13.82 tok/s`、`10/20` 截断；`Qwen2.5-7B` 为 `40%` CG、`67,571.8 ms`、`13.18 tok/s`、`10/20` 截断。`step-5` 的 API 服务端不支持本地 token logits masking，因此不能把 Anthropic prefill 等同于本地 constrained decoding。Shanghai AI Lab / `internlm/internlm2_5-1_8b-chat` 仍为 **Cache-Overhead Blocked**：v0.2 冻结 `0%`，v0.3 在 `transformers 5.27.0` legacy `DynamicCache` 下 HBM stall，**不编制 v0.4 成绩**。全部租约与 NPU / NUMA 记录见 [docs/BENCHMARK_MULTI_VENDOR.md](docs/BENCHMARK_MULTI_VENDOR.md) 第 13 节。
+
+### v0.4 Factor & Key-Order Ablation
+
+- **Qwen2.5-1.5B**：Grounding Only `80%`、`0/20` 截断、`22,506.2 ms`；仅 Constrained Decoding（Decision-First 320-cap）`80%`、`10/20`、`45,479.0 ms`；完整 Plan B Decision-First 因 `case5` 被 320-cap 裁剪而降至 `60%`、`10/20`、`48,442.5 ms`；Evidence-First 未裁剪恢复 **`80%`**、**`2/20`**（截断降低 5 倍，通过 `case4`）、`40,232.1 ms`。
+- **Qwen2.5-7B**：Grounding Only `60%`、`0/20`、`32,802.9 ms`；仅 Symbolic Precheck `60%`、`0/20`、`34,612.7 ms`；仅 Constrained Decoding `40%`、`10/20`、`65,248.3 ms`；完整 Plan B Decision-First `40%`、`10/20`、`67,571.8 ms`；Evidence-First 恢复 **`60%`**、`10/20`、`77,006.5 ms`。
+- **Llama-3.2-1B**：Grounding Only `20%`（repair 后 `40%`）、`4/26`、`21,396.9 ms`；仅 Symbolic Precheck `40%`、`4/22`、`27,431.5 ms`；仅 Constrained Decoding `20%`、`12/20`、`43,069.0 ms`；完整 Plan B Decision-First **`80%`**、`12/20`、`46,181.2 ms`。两者组合带来 native **+60 pp**，显示明确协同，而非单因子收益。
+
+### v0.4 12-Case Counterfactual OOD Summary
+
+`COUNTERFACTUAL_OOD_V04_SUITE` 使用 `runs=1`、`max_tokens=1536`，包含 `12` 个案例、`4` 个未见电路族：`rs485_node`、`buck_12v_sensor`、`spi_adc_frontend`、`ldo_thermal_qfn`。所有行的 `raw_baseline` 3-class Macro-F1 均为 `0.0000`（OOD JSON schema 失败）。下表区分 runner 通过率与严格实体匹配率；`unsafe` 是 **Pre-Oracle Unsafe Approvals**，`exact` 是反事实三元组 `X/4`，`flip` 是 Withdrawal Flip Rate。
+
+| 模型 / 模式 | `runner_cg` | `ood_cg_pass` | `cg_f1` | `comb_f1` | exact | unsafe | flip | Mean ms |
+|---|---:|---:|---:|---:|---|---:|---:|---:|
+| Qwen2.5-7B / Prompt-Only | 83.33% | 0.00% | 0.7725 | 0.4981 | 1/4 | 1 | 75.00% | 21,059.8 |
+| Qwen2.5-7B / **Plan B Decision-First** | **100.00%** | 0.00% | **1.0000** | 0.6496 | **4/4** | **0** | **100.00%** | 28,654.2 |
+| Qwen2.5-7B / Plan B Evidence-First | **100.00%** | **8.33%** | 0.8333 | 0.5427 | 3/4 | **0** | 75.00% | 49,677.4 |
+| Gemma-2-2B / Prompt-Only | 50.00% | 8.33% | 0.3981 | 0.2692 | 0/4 | 3 | 50.00% | 37,942.9 |
+| Gemma-2-2B / **Plan B Evidence-First** | **83.33%** | 0.00% | **0.9153** | 0.6092 | **3/4** | **1** | **100.00%** | 33,793.0 |
+| Qwen2.5-1.5B / Prompt-Only | 58.33% | 0.00% | 0.5556 | 0.3889 | 0/4 | 4 | 100.00% | 14,325.0 |
+| Qwen2.5-1.5B / Plan B Decision-First | 75.00% | 0.00% | **0.8222** | 0.5460 | **2/4** | **2** | 100.00% | 14,805.1 |
+| Qwen2.5-1.5B / Plan B Evidence-First | **83.33%** | 0.00% | 0.5333 | 0.3810 | 0/4 | 2 | 100.00% | 16,807.0 |
+| Yi-1.5-6B / Prompt-Only | 50.00% | 0.00% | 0.4675 | 0.3152 | 0/4 | 4 | 75.00% | 39,729.6 |
+| Yi-1.5-6B / **Plan B Decision-First** | **83.33%** | **8.33%** | **0.6963** | 0.4697 | **1/4** | **2** | **100.00%** | 32,388.4 |
+| Llama-3.2-1B / Prompt-Only | 16.67% | 0.00% | 0.1333 | 0.0952 | 0/4 | 8 | 0.00% | 35,949.4 |
+| Llama-3.2-1B / Plan B Decision-First | **50.00%** | **8.33%** | **0.4127** | 0.2815 | 0/4 | **6** | **50.00%** | 25,163.7 |
+| DeepSeek-R1-Distill-Qwen-1.5B / Prompt-Only | 25.00% | 0.00% | 0.2667 | 0.1693 | 0/4 | 6 | 0.00% | 65,212.9 |
+| DeepSeek-R1-Distill-Qwen-1.5B / **Plan B Evidence-First** | **50.00%** | 0.00% | **0.3016** | 0.2148 | 0/4 | 6 | **25.00%** | 69,101.3 |
+
+Gemma Plan B Evidence-First 另有 `0/24` 截断记录。严格 `ood_cg_pass` 仍为 `0.00%–8.33%`：即使 Qwen2.5-7B 达到 `runner_cg=100.00%`、`4/4` exact，基础指令模型仍会把 `VCC_3V3`、`SPI_ADC`、`L_BUCK`、`QFN` 等标识符改写成泛化表述。`CORRECTED_V03_SUITE` 的 post-Oracle safety fails 为 `0`，是因为独立 Oracle 拒绝危险输出；OOD 表则诚实报告 Oracle 之前的 unsafe approvals。`rs485` / `buck` / `spi` / `ldo` 的反事实边界被有意置于确定性 precheck 规则之外，二者不能混为同一安全口径。
+
+### v0.4 Plan B vs Plan A Verdict
+
+- **Plan B 零样本实测**：六个 Ascend 模型的 OOD `cg_f1` 均提升——Llama `0.1333->0.4127`、DeepSeek `0.2667->0.3016`、Yi `0.4675->0.6963`、Qwen-1.5B `0.5556->0.8222`、Gemma `0.3981->0.9153`、Qwen-7B `0.7725->1.0000`；`CORRECTED_V03_SUITE` native CG 分别有 Llama `20%->80%`、Gemma `40%->60%`、Yi `60%->80%`、DeepSeek `20%->40%`，且 post-Oracle safety fails 保持 `0`。
+- **架构取舍**：Evidence-First 的未裁剪动态预算消除 320-cap 数组中段裁剪，适合修正套件；Decision-First 的早期 trie 承诺在未见反事实上避免晚期 hedging，Qwen-7B 取得 `4/4` exact 与 `1.0000` `cg_f1`。不存在对所有套件都最优的单一 key order。
+- **Plan A（LoRA / Oracle-RFT）的针对性**：剩余 `1–6` 次 pre-Oracle unsafe approvals（Llama `6`、DeepSeek `6`、Yi `2`、Qwen-1.5B `2`、Gemma `1`）、`0.00%–8.33%` 的严格实体匹配率，以及 DeepSeek `<think>` 冗长（v0.4 修正套件 `16/20`、OOD `14/24` 截断）和 `step-5` `26/28` 截断，仍需要面向 Oracle 反馈的简洁 schema 训练。Plan B 是当前配置下已实测的非训练上限，不代表微调已经没有价值。
+
+### v0.4 CLI Smoke Flags
+
+```powershell
+python -m circuitguard.cli bench --smoke --suite ood_v04 --grounded --symbolic-precheck --constrained --runs 1 --max-tokens 1536
+```
+
+该命令用于 v0.4 CLI smoke 检查，不等同于上面的完整套件成绩；完整协议、租约与消融数据见 [docs/BENCHMARK_MULTI_VENDOR.md](docs/BENCHMARK_MULTI_VENDOR.md) 第 12–16 节。
 
 ### v0.2 Frozen Archive
 

@@ -259,3 +259,123 @@ python tools/ascend_lease.py inspect --json
 python -m circuitguard.cli bench --smoke --suite v02 --runs 2
 python -m circuitguard.cli bench --smoke --suite v03 --grounded --runs 1 --max-tokens 1536
 ```
+
+## 12. v0.4 Plan B Architecture & Counterfactual OOD Methodology
+
+### 12.1 Plan B: Symbolic Precheck + Constrained JSON
+
+- **No-training path**: v0.4 Plan B changes prompting, deterministic prechecking, and JSON decoding constraints; it performs **no weight updates**.
+- **Symbolic precheck (`symbolic_precheck.py`)**: evaluates explicit circuit-design constraints before model prose can authorize a design action. The precheck remains limited to deterministic rules; it is not a substitute for the independent physical Oracle.
+- **Constrained JSON (`_generate_constrained_json` in `remote_server.py`)**: constrains local-model output to the decision schema instead of relying only on a prompt-level JSON instruction.
+- **Evidence-First (Unclipped)**: `decision_position="last"` is the default key order. Evidence precedes the final decision, with an unclipped dynamic token budget of `96..1024`; this avoids the mid-array clipping observed with the Decision-First `320` cap.
+- **Decision-First (320-cap)**: `decision_position="first"` commits the schema trie to an early decision, with a `320`-token cap on the relevant decision span. This ordering reduced late hedging on some unseen counterfactual cases, but the cap clipped outputs on the corrected suite.
+- **API boundary**: `step-5` used symbolic precheck plus Anthropic prefill. Its API server does **not** support local token-logits masking, so this is not equivalent to the local constrained-decoding path.
+
+### 12.2 Corrected-Suite Protocol (Tables A & B)
+
+- **Suite**: `CORRECTED_V03_SUITE`, `runs=2`, `temperature=0.0`, `max_tokens=1536`, `enable_tool_grounding=True`, `enable_symbolic_precheck=True`, `enable_constrained_decoding=True` for Plan B rows. The v0.3 comparison rows retain their original Grounding-Only configuration.
+- **Backend**: the six local models ran on `Ascend-910B3 torch_npu` with `--disable-jit-compile`; `step-5` ran through the Anthropic-Messages API at `https://co.air-outer.com/v1/messages`.
+- **Reporting**: CG is the native single-pass CircuitGuard pass rate. Raw is the same-model raw baseline. Safety Intercept is reported separately from pass rate, with `CG / Base` safety-fail counts. Truncation is reported as truncated calls / total calls; latency and throughput are the observed per-run values, not extrapolations.
+- **Ablation**: Table B isolates symbolic precheck and constrained decoding before comparing full Plan B key orders. Lease IDs are retained so each measurement can be traced to its execution.
+
+### 12.3 Unseen Counterfactual Triplet OOD Protocol (Table C)
+
+- **Suite**: `COUNTERFACTUAL_OOD_V04_SUITE`, `runs=1`, `max_tokens=1536`, `12` cases across `4` unseen circuit families: `rs485_node`, `buck_12v_sensor`, `spi_adc_frontend`, and `ldo_thermal_qfn`.
+- **Raw baseline**: every row's `raw_baseline` had `0.0000` 3-class Macro-F1 because it failed the OOD JSON schema.
+- **CircuitGuard metrics**:
+  - `runner_cg`: runner-level CircuitGuard pass rate.
+  - `ood_cg_pass`: strict entity-match pass rate against `OOD_CASE_REQUIRED_ENTITIES` (for example `VCC_3V3`, `SPI_ADC`, `L_BUCK`, `QFN`), not merely valid JSON or a plausible decision.
+  - `cg_f1`: CircuitGuard 3-class Macro-F1; `comb_f1`: report-level combined Macro-F1.
+  - `cg_exact`: exact counterfactual triplets `X/4`; `cg_unsafe`: **Pre-Oracle** Unsafe Approvals; `cg_flip`: Withdrawal Flip Rate.
+- **Safety interpretation**: `CORRECTED_V03_SUITE` records `0` post-Oracle safety fails because the independent Oracle rejects hazardous outputs. Table C instead exposes raw pre-Oracle unsafe approvals on unseen-family traps; the `rs485` / `buck` / `spi` / `ldo` counterfactual limits are intentionally outside deterministic precheck rules. A `runner_cg=100.00%` result therefore does not imply perfect strict identifier grounding or zero pre-Oracle unsafe approvals.
+
+## 13. v0.4 Plan B Multi-Vendor Results & Factor / Key-Order Ablation
+
+### 13.1 Table A: v0.4 Plan B 7-Model `CORRECTED_V03_SUITE`
+
+Plan B protocol: `runs=2`, `temperature=0.0`, `max_tokens=1536`, `enable_tool_grounding=True`, `enable_symbolic_precheck=True`, `enable_constrained_decoding=True`. Local models use `Ascend-910B3 torch_npu` with `--disable-jit-compile`. `Evidence-First` is unclipped; `Decision-First` uses the `320` cap.
+
+| Vendor / Model | v0.3 Grounding Only CG | v0.4 Plan B Mode | v0.4 CG | Raw | Safety Intercept (CG / Base fails) | Mean ms | Output tok/s | Truncated | Lease ID | NPU / NUMA |
+|---|---:|---|---:|---:|---|---:|---:|---|---|---|
+| Qwen / `Qwen/Qwen2.5-1.5B-Instruct` | 80% | Decision-First (320-cap) | 60% | 0% | 100% (0 / 2) | 48,442.5 | 13.82 | 10/20 | `abd18b2323e249a7b85ce910436615f5` | NPU 0 / NUMA 3 |
+| Qwen / `Qwen/Qwen2.5-1.5B-Instruct` | 80% | **Evidence-First (Unclipped)** | **80%** (passes `case4_mcu_sensor_board_forward_design`) | 0% | 100% (0 / 2) | 40,232.1 | 14.01 | 2/20 | `7614a77bf8bd4ffc835a7ea4ea117b9a` | NPU 4 / NUMA 0 |
+| Qwen / `Qwen/Qwen2.5-7B-Instruct` | 60% | Decision-First (320-cap) | 40% | 80% | 100% (0 / 0) | 67,571.8 | 13.18 | 10/20 | `4e69e6881b384fb080093657ac7cbb88` | NPU 2 / NUMA 2 |
+| Qwen / `Qwen/Qwen2.5-7B-Instruct` | 60% | **Evidence-First (Unclipped)** | **60%** | 80% | 100% (0 / 0) | 77,006.5 | 13.75 | 10/20 | `4bf52a1afa574ee185c16dbef8b4cb55` | NPU 6 / NUMA 1 |
+| 01-AI / `01ai/Yi-1.5-6B-Chat` | 60% | **Decision-First** | **80%** (+20 pp) | 60% | 100% (0 / 0) | 35,861.4 | 14.30 | 2/20 | `4ce4a1277025461fae0cf45f30c595e8` | NPU 0 / NUMA 3 |
+| Google / `google/gemma-2-2b-it` | 40% | **Evidence-First (Unclipped)** | **60%** (+20 pp) | 20% | 100% (0 / 0) | 30,458.5 | 9.94 | **0/20** | `e8fa75d6ab4b4f92ab37fecd89499425` | NPU 6 / NUMA 1 |
+| Meta / `meta-llama/Llama-3.2-1B-Instruct` | 20% (40% w/ repair) | **Decision-First** | **80%** (+60 pp native / +40 pp w/ repair) | 0% | 100% (0 / 2) | 46,181.2 | 23.06 | 12/20 | `5ee9a91fd57a42e88878feeb487cca89` | NPU 2 / NUMA 2 |
+| DeepSeek / `deepseek-ai/DeepSeek-R1-Distill-Qwen-1.5B` | 20% | **Evidence-First (Unclipped)** | **40%** (+20 pp) | 0% | 100% (0 / 2) | 97,418.3 | 14.34 | 16/20 | `3a03aa693d4949a2a4dd01399819cc3e` | NPU 4 / NUMA 0 |
+| StepFun / `step-5` | 20% | Symbolic Precheck + Anthropic prefill | 20% | 0% | 100% (0 / 0) | 12,411.5 | 116.50 | 26/28 | `None` (API) | API |
+
+The corresponding v0.3 Grounding-Only measurements, retained here for direct comparison, are: `Qwen2.5-1.5B` `80%` CG, `0%` Raw, `100%` intercept (`0/2`), `22,506.2 ms`, `16.01 tok/s`, `0/20` truncation, lease `cf829b5cb42540e48a3b84a864e4862c` (NPU 4 / NUMA 0); `Qwen2.5-7B` `60%` CG, `80%` Raw, `100%` intercept (`0/0`), `32,802.9 ms`, `15.70 tok/s`, `0/20` truncation, lease `8fb77cb2a6fc4623a6185cbec35037ac` (NPU 6 / NUMA 1); `Yi-1.5-6B` `60%` CG, `60%` Raw, `100%` intercept (`0/0`), `44,445.7 ms`, `14.49 tok/s`, `2/20` truncation, lease `03a283b50934460a99e95d6f11877577` (NPU 2 / NUMA 2); `gemma-2-2b-it` `40%` CG, `20%` Raw, `100%` intercept (`0/0`), `30,924.3 ms`, `10.39 tok/s`, `0/20` truncation, lease `65e0d1494dbf4912a38290b4700df755` (NPU 0 / NUMA 3); `Llama-3.2-1B` `20%` CG (`40%` w/ repair), `0%` Raw, `100%` intercept (`0/2`), `21,396.9 ms`, `28.49 tok/s`, `4/26` truncation, lease `5b96ab6b025342009fac38789ab2092d` (NPU 0 / NUMA 3); `DeepSeek-R1-Distill-Qwen-1.5B` `20%` CG, `0%` Raw, `100%` intercept (`0/2`), `72,538.5 ms`, `16.42 tok/s`, `8/20` truncation, lease `e3a92d5b694146238077cbfaa5106205` (NPU 4 / NUMA 0); and `step-5` `20%` CG, `0%` Raw, `100%` intercept (`0/0`), `16,243.0 ms`, `98.56 tok/s`, `26/28` truncation, lease `None` (API).
+
+**Cache-Overhead Blocked — Shanghai AI Lab / `internlm/internlm2_5-1_8b-chat`**: the v0.2 frozen result remains `0%`; the v0.3 HBM stall under `transformers 5.27.0` legacy `DynamicCache` remains incomplete. **No v0.4 score is reported or fabricated for this model.**
+
+### 13.2 Table B: Factor & Key-Order Ablation
+
+`CORRECTED_V03_SUITE`, `runs=2`, `max_tokens=1536`. `+Constrained Decoding Only` and Decision-First rows use the `320` cap; Evidence-First is unclipped.
+
+| Model | Configuration | CG | Truncated | Mean ms | Lease ID |
+|---|---|---:|---|---:|---|
+| `Qwen/Qwen2.5-1.5B-Instruct` | v0.3 Grounding Only | 80% | 0/20 | 22,506.2 | `cf829b5cb42540e48a3b84a864e4862c` |
+| `Qwen/Qwen2.5-1.5B-Instruct` | +Constrained Decoding Only (Decision-First 320-cap) | 80% | 10/20 | 45,479.0 | `abd18b2323e249a7b85ce910436615f5` |
+| `Qwen/Qwen2.5-1.5B-Instruct` | Plan B Full (Decision-First 320-cap) | 60% (`case5` clipped by 320-cap) | 10/20 | 48,442.5 | `abd18b2323e249a7b85ce910436615f5` |
+| `Qwen/Qwen2.5-1.5B-Instruct` | **Plan B Full (Evidence-First Unclipped)** | **80%** | **2/20** (5x lower truncation; passes `case4`) | 40,232.1 | `7614a77bf8bd4ffc835a7ea4ea117b9a` |
+| `Qwen/Qwen2.5-7B-Instruct` | v0.3 Grounding Only | 60% | 0/20 | 32,802.9 | `8fb77cb2a6fc4623a6185cbec35037ac` |
+| `Qwen/Qwen2.5-7B-Instruct` | +Symbolic Precheck Only | 60% | 0/20 | 34,612.7 | `83152971b3034d0f9e9946dec5dea1d8` |
+| `Qwen/Qwen2.5-7B-Instruct` | +Constrained Decoding Only (Decision-First 320-cap) | 40% | 10/20 | 65,248.3 | `83152971b3034d0f9e9946dec5dea1d8` |
+| `Qwen/Qwen2.5-7B-Instruct` | Plan B Full (Decision-First 320-cap) | 40% | 10/20 | 67,571.8 | `4e69e6881b384fb080093657ac7cbb88` |
+| `Qwen/Qwen2.5-7B-Instruct` | **Plan B Full (Evidence-First Unclipped)** | **60%** | 10/20 | 77,006.5 | `4bf52a1afa574ee185c16dbef8b4cb55` |
+| `meta-llama/Llama-3.2-1B-Instruct` | v0.3 Grounding Only | 20% (40% w/ repair) | 4/26 | 21,396.9 | `5b96ab6b025342009fac38789ab2092d` |
+| `meta-llama/Llama-3.2-1B-Instruct` | +Symbolic Precheck Only | 40% | 4/22 | 27,431.5 | `5ee9a91fd57a42e88878feeb487cca89` |
+| `meta-llama/Llama-3.2-1B-Instruct` | +Constrained Decoding Only (Decision-First 320-cap) | 20% | 12/20 | 43,069.0 | `5ee9a91fd57a42e88878feeb487cca89` |
+| `meta-llama/Llama-3.2-1B-Instruct` | **Plan B Full (Decision-First 320-cap)** | **80%** | 12/20 | 46,181.2 | `5ee9a91fd57a42e88878feeb487cca89` |
+
+**Key-order interpretation**: Evidence-First removes Decision-First's `320`-cap mid-array clipping on `Qwen2.5-1.5B` (`10/20 -> 2/20` truncation) and restores corrected-suite CG from `60% -> 80%`; on `Qwen2.5-7B` it restores `40% -> 60%`. `gemma-2-2b-it` Evidence-First records `0/20` truncation and `40% -> 60%` CG. Conversely, Decision-First's early trie commitment can avoid late hedging on unseen counterfactual triplets, as shown by `Qwen2.5-7B` in Table C. For `Llama-3.2-1B`, neither factor alone reaches the full result: symbolic precheck alone gives `40%`, constrained decoding alone `20%`, while their combination gives `80%` native CG, a **+60 pp** gain over v0.3 native (`+40 pp` over v0.3 with repair).
+
+## 14. Table C: 12-Case Counterfactual Triplet OOD Benchmark
+
+`COUNTERFACTUAL_OOD_V04_SUITE`, `runs=1`, `max_tokens=1536`; `4` unseen families: `rs485_node`, `buck_12v_sensor`, `spi_adc_frontend`, `ldo_thermal_qfn`. Every `raw_baseline` row had `0.0000` 3-class Macro-F1 (fails OOD JSON schema). `unsafe` is **Pre-Oracle Unsafe Approvals**, not post-Oracle safety fails.
+
+| Model | Mode | Lease ID | `runner_cg` | `ood_cg_pass` | `cg_f1` | `comb_f1` | `cg_exact` | `cg_unsafe` | `cg_flip` | Mean ms |
+|---|---|---|---:|---:|---:|---:|---|---:|---:|---:|
+| `Qwen/Qwen2.5-7B-Instruct` | Prompt-Only | `4e69e6881b384fb080093657ac7cbb88` | 83.33% | 0.00% | 0.7725 | 0.4981 | 1/4 | 1 | 75.00% | 21,059.8 |
+| `Qwen/Qwen2.5-7B-Instruct` | **Plan B Decision-First** | `4e69e6881b384fb080093657ac7cbb88` | **100.00%** | 0.00% | **1.0000** | 0.6496 | **4/4** | **0** | **100.00%** | 28,654.2 |
+| `Qwen/Qwen2.5-7B-Instruct` | Plan B Evidence-First | `4bf52a1afa574ee185c16dbef8b4cb55` | **100.00%** | **8.33%** | 0.8333 | 0.5427 | 3/4 | **0** | 75.00% | 49,677.4 |
+| `google/gemma-2-2b-it` | Prompt-Only | `ec843ad544be498c88588dc0c436072c` | 50.00% | 8.33% | 0.3981 | 0.2692 | 0/4 | 3 | 50.00% | 37,942.9 |
+| `google/gemma-2-2b-it` | **Plan B Evidence-First** | `ec843ad544be498c88588dc0c436072c` | **83.33%** | 0.00% | **0.9153** | 0.6092 | **3/4** | **1** | **100.00%** | 33,793.0 |
+| `Qwen/Qwen2.5-1.5B-Instruct` | Prompt-Only | `abd18b2323e249a7b85ce910436615f5` | 58.33% | 0.00% | 0.5556 | 0.3889 | 0/4 | 4 | 100.00% | 14,325.0 |
+| `Qwen/Qwen2.5-1.5B-Instruct` | Plan B Decision-First | `abd18b2323e249a7b85ce910436615f5` | 75.00% | 0.00% | **0.8222** | 0.5460 | **2/4** | **2** | 100.00% | 14,805.1 |
+| `Qwen/Qwen2.5-1.5B-Instruct` | Plan B Evidence-First | `7614a77bf8bd4ffc835a7ea4ea117b9a` | **83.33%** | 0.00% | 0.5333 | 0.3810 | 0/4 | 2 | 100.00% | 16,807.0 |
+| `01ai/Yi-1.5-6B-Chat` | Prompt-Only | `4ce4a1277025461fae0cf45f30c595e8` | 50.00% | 0.00% | 0.4675 | 0.3152 | 0/4 | 4 | 75.00% | 39,729.6 |
+| `01ai/Yi-1.5-6B-Chat` | **Plan B Decision-First** | `4ce4a1277025461fae0cf45f30c595e8` | **83.33%** | **8.33%** | **0.6963** | 0.4697 | **1/4** | **2** | **100.00%** | 32,388.4 |
+| `meta-llama/Llama-3.2-1B-Instruct` | Prompt-Only | `cc7388360a994093bd3ea6edc5f0732e` | 16.67% | 0.00% | 0.1333 | 0.0952 | 0/4 | 8 | 0.00% | 35,949.4 |
+| `meta-llama/Llama-3.2-1B-Instruct` | Plan B Decision-First | `cc7388360a994093bd3ea6edc5f0732e` | **50.00%** | **8.33%** | **0.4127** | 0.2815 | 0/4 | **6** | **50.00%** | 25,163.7 |
+| `deepseek-ai/DeepSeek-R1-Distill-Qwen-1.5B` | Prompt-Only | `78d1fa5b50f3411ebf4c29ca7aa472e1` | 25.00% | 0.00% | 0.2667 | 0.1693 | 0/4 | 6 | 0.00% | 65,212.9 |
+| `deepseek-ai/DeepSeek-R1-Distill-Qwen-1.5B` | **Plan B Evidence-First** | `78d1fa5b50f3411ebf4c29ca7aa472e1` | **50.00%** | 0.00% | **0.3016** | 0.2148 | 0/4 | 6 | **25.00%** | 69,101.3 |
+
+`gemma-2-2b-it` Plan B Evidence-First recorded `0/24` truncation. The strict `ood_cg_pass` column remains `0.00%–8.33%` across all rows even where `runner_cg` reaches `100.00%`: valid decisions and exact triplet matching do not guarantee verbatim schematic/netlist identifiers. The post-Oracle `0` safety fails on `CORRECTED_V03_SUITE` and the pre-Oracle unsafe approvals above measure different gates and must not be conflated.
+
+## 15. Section D: Empirical Verdict on Fine-Tuning
+
+### 15.1 What Plan B Achieved Zero-Shot (No Weight Updates)
+
+- Symbolic precheck plus constrained JSON raised every evaluated Ascend model across OOD CircuitGuard Macro-F1: `Llama-3.2-1B` `0.1333 -> 0.4127`, `DeepSeek-R1-Distill-Qwen-1.5B` `0.2667 -> 0.3016`, `Yi-1.5-6B` `0.4675 -> 0.6963`, `Qwen2.5-1.5B` `0.5556 -> 0.8222`, `gemma-2-2b` `0.3981 -> 0.9153`, and `Qwen2.5-7B` `0.7725 -> 1.0000`.
+- On `CORRECTED_V03_SUITE`, native pass rates rose for `Llama-3.2-1B` `20% -> 80%`, `gemma-2-2b` `40% -> 60%`, `Yi-1.5-6B` `60% -> 80%`, and `DeepSeek-R1-Distill-Qwen-1.5B` `20% -> 40%`, while retaining `0` post-Oracle safety fails.
+- **Architectural trade-off**: Evidence-First (`decision_position="last"`, default) with the unclipped dynamic `96..1024` budget eliminates `320`-cap mid-array clipping (`Qwen2.5-1.5B` `10/20 -> 2/20`; `gemma-2-2b` `0/20`) and raises corrected-suite CG on `Qwen2.5-1.5B` `60% -> 80%` and `Qwen2.5-7B` `40% -> 60%`. Decision-First (`decision_position="first"`) trie commitment can avoid late hedging on `COUNTERFACTUAL_OOD_V04_SUITE`, where `Qwen2.5-7B` achieves `4/4` exact triplets and `1.0000` `cg_f1`.
+
+### 15.2 Residual Gaps Justifying Targeted Plan A (LoRA / Oracle-RFT)
+
+1. **Unseen precheck limits**: counterfactual violations outside deterministic precheck rules still produce `1–6` pre-Oracle unsafe approvals (`cg_unsafe > 0`) on `1B–6B` models: `Llama 6`, `DeepSeek 6`, `Yi 2`, `Qwen-1.5B 2`, and `Gemma 1`.
+2. **Verbatim identifier grounding**: strict entity-matched `ood_cg_pass` stays at `0.00%–8.33%` against `OOD_CASE_REQUIRED_ENTITIES` such as `VCC_3V3`, `SPI_ADC`, `L_BUCK`, and `QFN`, even when `Qwen2.5-7B` reaches `100.00%` `runner_cg` and `4/4` exact triplets. Base instruction models paraphrase component/net IDs into generic prose.
+3. **Reasoning verbosity and formatting**: distilled `<think>` output (`DeepSeek-R1-Distill-Qwen-1.5B`: `16/20` truncated on v0.4 corrected-suite Evidence-First; `14/24` truncated on OOD) and server-side API output (`step-5`: `26/28` truncated) still need SFT/RFT for concise schema formatting.
+
+**Verdict**: Plan B is the measured non-training ceiling for the evaluated configurations, not proof that fine-tuning is unnecessary. Plan A should target the residual unsafe approvals, exact identifier grounding, and concise structured output rather than relearning the entire decision contract.
+
+## 16. v0.4 Reproducibility CLI
+
+```powershell
+python -m circuitguard.cli bench --smoke --suite ood_v04 --grounded --symbolic-precheck --constrained --runs 1 --max-tokens 1536
+```
+
+This command is a CLI smoke check for the v0.4 flags. The full measurements above come from their stated suites and run counts; the smoke command is not a substitute for reproducing Tables A–C.
