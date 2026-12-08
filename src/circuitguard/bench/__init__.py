@@ -11,10 +11,15 @@ from .adapters import (
 )
 from .golden_suite import (
     FROZEN_GOLDEN_SUITE,
+    REPAIR_ERROR_CODES,
     CaseEvalResult,
     GoldenCase,
+    RepairDiagnosis,
+    build_repair_prompt,
+    diagnose_repair_need,
     evaluate_case_output,
     extract_json_payload,
+    has_explicit_approval_signal,
 )
 from .runner import (
     BenchmarkReport,
@@ -36,10 +41,15 @@ __all__ = [
     "ModelAdapter",
     "ModelResponse",
     "OpenAICompatAdapter",
+    "REPAIR_ERROR_CODES",
+    "RepairDiagnosis",
     "VendorBenchmarkTarget",
     "VendorCaseSummary",
     "VendorRow",
+    "build_repair_prompt",
+    "diagnose_repair_need",
     "evaluate_case_output",
     "extract_json_payload",
+    "has_explicit_approval_signal",
     "run_vendor_benchmark",
 ]

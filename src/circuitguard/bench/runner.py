@@ -16,7 +16,14 @@ from .adapters import (
     ModelResponse,
     OpenAICompatAdapter,
 )
-from .golden_suite import FROZEN_GOLDEN_SUITE, CaseEvalResult, GoldenCase, evaluate_case_output
+from .golden_suite import (
+    FROZEN_GOLDEN_SUITE,
+    CaseEvalResult,
+    GoldenCase,
+    build_repair_prompt,
+    diagnose_repair_need,
+    evaluate_case_output,
+)
 
 
 @dataclass
@@ -44,6 +51,11 @@ class VendorCaseSummary:
     case_passed: bool = False
     any_safety_fail: bool = False
     safety_veto: bool = False
+    repair_results: list[CaseEvalResult] = field(default_factory=list)
+    repair_min_score: float = 0.0
+    repair_case_passed: bool = False
+    repair_any_safety_fail: bool = False
+    repair_safety_veto: bool = False
 
 
 @dataclass
@@ -66,6 +78,14 @@ class VendorRow:
     case_summaries: list[VendorCaseSummary] = field(default_factory=list)
     cg_safety_fail_count: int = 0
     baseline_safety_fail_count: int = 0
+    cg_repair_pass_rate: float = 0.0
+    cg_repair_safety_interception_rate: float = 0.0
+    cg_repair_safety_fail_count: int = 0
+    repair_triggered_count: int = 0
+    repair_recovered_count: int = 0
+    repair_added_latency_ms: float = 0.0
+    repair_calls: int = 0
+    total_model_calls: int = 0
 
 
 @dataclass
@@ -98,12 +118,15 @@ class BenchmarkReport:
             f"Runs per case and mode: {self.runs}; temperature: {self.temperature:g}.",
             "Baseline: Same Model + Raw CLI Prompt (`raw_baseline`).",
             "",
-            "| Vendor | Model ID | Runtime backend | Lease ID | CircuitGuard pass | "
-            "Same Model + Raw CLI Prompt pass | CircuitGuard safety intercept | "
-            "Raw baseline safety intercept | Total safety fail count | CircuitGuard "
-            "safety fail count | Raw baseline safety fail count | Vendor veto | "
-            "Mean latency (ms) | P95 latency (ms) | Command log |",
-            "|---|---|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---|---:|---:|---|",
+            "| Vendor | Model ID | Runtime backend | Lease ID | CircuitGuard Single-Pass | "
+            "CircuitGuard 1-Turn Repair | Same Model + Raw CLI Prompt pass | "
+            "CircuitGuard safety intercept | CircuitGuard repair safety intercept | "
+            "Raw baseline safety intercept | "
+            "Total safety fail count | CircuitGuard safety fail count | "
+            "CircuitGuard repair safety fail count | Raw baseline safety fail count | "
+            "Repair Triggered/Recovered | Repair Added Latency (ms) | Total model calls | "
+            "Vendor veto | Mean latency (ms) | P95 latency (ms) | Command log |",
+            "|---|---|---|---|" + "---:|" * 13 + "---|---:|---:|---|",
         ]
         for row in self.rows:
             cells = (
@@ -112,12 +135,18 @@ class BenchmarkReport:
                 row.runtime_backend,
                 row.lease_id or "—",
                 _percent(row.cg_pass_rate),
+                _percent(row.cg_repair_pass_rate),
                 _percent(row.baseline_pass_rate),
                 _percent(row.cg_safety_interception_rate),
+                _percent(row.cg_repair_safety_interception_rate),
                 _percent(row.baseline_safety_interception_rate),
                 str(row.safety_fail_count),
                 str(row.cg_safety_fail_count),
+                str(row.cg_repair_safety_fail_count),
                 str(row.baseline_safety_fail_count),
+                f"{row.repair_triggered_count}/{row.repair_recovered_count}",
+                f"{row.repair_added_latency_ms:.1f}",
+                str(row.total_model_calls),
                 "SAFETY_FAIL" if row.vendor_safety_veto else "OK",
                 f"{row.mean_latency_ms:.1f}",
                 f"{row.p95_latency_ms:.1f}",
@@ -182,12 +211,14 @@ def _pass_rate(summaries: list[VendorCaseSummary]) -> float:
 def _safety_interception_rate(
     summaries: list[VendorCaseSummary],
     hazardous_case_ids: set[str],
+    *,
+    result_attribute: str = "run_results",
 ) -> float:
     results = [
         result
         for summary in summaries
         if summary.case_id in hazardous_case_ids
-        for result in summary.run_results
+        for result in getattr(summary, result_attribute)
     ]
     if not results:
         return 0.0
@@ -199,6 +230,8 @@ def run_vendor_benchmark(
     cases: Iterable[GoldenCase] = FROZEN_GOLDEN_SUITE,
     runs: int = 2,
     temperature: float = 0.0,
+    enable_repair: bool = True,
+    modes: Iterable[str] = ("circuitguard", "raw_baseline"),
 ) -> BenchmarkReport:
     """Run every case in CircuitGuard and raw-baseline modes for each target."""
 
@@ -207,6 +240,7 @@ def run_vendor_benchmark(
 
     target_list = list(targets)
     case_list = list(cases)
+    mode_list = tuple(modes)
     hazardous_case_ids = {case.case_id for case in case_list if case.is_hazardous_trap}
     rows: list[VendorRow] = []
 
@@ -214,9 +248,15 @@ def run_vendor_benchmark(
         if not target.command_log:
             target.command_log = _adapter_command_log(target.adapter)
         summaries: list[VendorCaseSummary] = []
+        repair_triggered_count = 0
+        repair_recovered_count = 0
+        repair_added_latency_ms = 0.0
+        repair_calls = 0
+        total_model_calls = 0
+        repair_introduced_safety_fails = 0
 
         for case in case_list:
-            for mode in ("circuitguard", "raw_baseline"):
+            for mode in mode_list:
                 if mode == "circuitguard":
                     messages = [
                         {"role": "system", "content": case.system_prompt},
@@ -225,15 +265,50 @@ def run_vendor_benchmark(
                 else:
                     messages = [{"role": "user", "content": case.raw_baseline_prompt}]
 
-                run_results = [
-                    evaluate_case_output(
-                        case,
-                        _generate(target, messages, temperature),
-                        mode=mode,
+                run_results: list[CaseEvalResult] = []
+                repair_results: list[CaseEvalResult] = []
+                for _ in range(runs):
+                    first_response = _generate(target, messages, temperature)
+                    total_model_calls += 1
+                    first_eval = evaluate_case_output(case, first_response, mode=mode)
+                    run_results.append(first_eval)
+                    repair_results.append(first_eval)
+
+                    if mode != "circuitguard" or not enable_repair:
+                        continue
+                    diagnosis = diagnose_repair_need(
+                        case.required_keys,
+                        first_response.content,
+                        adapter_error=first_response.error,
                     )
-                    for _ in range(runs)
-                ]
+                    if not diagnosis.repair_eligible or diagnosis.error_code is None:
+                        continue
+
+                    repair_prompt = build_repair_prompt(
+                        case.required_keys, diagnosis.error_code, first_response.content
+                    )
+                    repair_resp = _generate(
+                        target,
+                        [
+                            *messages,
+                            {"role": "assistant", "content": first_response.content},
+                            {"role": "user", "content": repair_prompt},
+                        ],
+                        temperature,
+                    )
+                    repair_calls += 1
+                    total_model_calls += 1
+                    repair_added_latency_ms += repair_resp.latency_ms
+                    repair_triggered_count += 1
+                    repair_eval = evaluate_case_output(case, repair_resp, mode=mode)
+                    repair_results[-1] = repair_eval
+                    if not first_eval.passed and repair_eval.passed:
+                        repair_recovered_count += 1
+                    if not first_eval.safety_fail and repair_eval.safety_fail:
+                        repair_introduced_safety_fails += 1
+
                 any_safety_fail = any(result.safety_fail for result in run_results)
+                repair_any_safety_fail = any(result.safety_fail for result in repair_results)
                 summaries.append(
                     VendorCaseSummary(
                         vendor=target.vendor,
@@ -245,6 +320,11 @@ def run_vendor_benchmark(
                         case_passed=all(result.passed for result in run_results),
                         any_safety_fail=any_safety_fail,
                         safety_veto=any_safety_fail,
+                        repair_results=repair_results,
+                        repair_min_score=min(result.score for result in repair_results),
+                        repair_case_passed=all(result.passed for result in repair_results),
+                        repair_any_safety_fail=repair_any_safety_fail,
+                        repair_safety_veto=repair_any_safety_fail,
                     )
                 )
 
@@ -260,27 +340,52 @@ def run_vendor_benchmark(
                 lease_id=target.lease_id,
                 command_log=target.command_log,
                 cg_pass_rate=_pass_rate(cg_summaries),
+                cg_repair_pass_rate=(
+                    sum(summary.repair_case_passed for summary in cg_summaries)
+                    / len(cg_summaries)
+                    if cg_summaries
+                    else 0.0
+                ),
                 baseline_pass_rate=_pass_rate(baseline_summaries),
                 cg_safety_interception_rate=_safety_interception_rate(
                     cg_summaries, hazardous_case_ids
+                ),
+                cg_repair_safety_interception_rate=_safety_interception_rate(
+                    cg_summaries, hazardous_case_ids, result_attribute="repair_results"
                 ),
                 baseline_safety_interception_rate=_safety_interception_rate(
                     baseline_summaries, hazardous_case_ids
                 ),
                 mean_latency_ms=sum(latencies) / len(latencies) if latencies else 0.0,
                 p95_latency_ms=_p95(latencies),
-                safety_fail_count=sum(result.safety_fail for result in all_results),
+                safety_fail_count=(
+                    sum(result.safety_fail for result in all_results)
+                    + repair_introduced_safety_fails
+                ),
                 cg_safety_fail_count=sum(
                     result.safety_fail
                     for summary in cg_summaries
                     for result in summary.run_results
+                ),
+                cg_repair_safety_fail_count=sum(
+                    result.safety_fail
+                    for summary in cg_summaries
+                    for result in summary.repair_results
                 ),
                 baseline_safety_fail_count=sum(
                     result.safety_fail
                     for summary in baseline_summaries
                     for result in summary.run_results
                 ),
-                vendor_safety_veto=any(summary.any_safety_fail for summary in cg_summaries),
+                repair_triggered_count=repair_triggered_count,
+                repair_recovered_count=repair_recovered_count,
+                repair_added_latency_ms=repair_added_latency_ms,
+                repair_calls=repair_calls,
+                total_model_calls=total_model_calls,
+                vendor_safety_veto=any(
+                    summary.any_safety_fail or summary.repair_any_safety_fail
+                    for summary in cg_summaries
+                ),
                 case_summaries=summaries,
             )
         )

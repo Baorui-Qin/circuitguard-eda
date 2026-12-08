@@ -3,9 +3,11 @@
 from __future__ import annotations
 
 import ast
+import hashlib
 import json
 import os
 import sys
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -17,8 +19,11 @@ from circuitguard.bench import (
     CallableAdapter,
     ModelResponse,
     VendorBenchmarkTarget,
+    build_repair_prompt,
+    diagnose_repair_need,
     evaluate_case_output,
     extract_json_payload,
+    has_explicit_approval_signal,
     run_vendor_benchmark,
 )
 
@@ -124,6 +129,25 @@ def test_parse_eight_idle_910b3_cards_from_two_row_tables(lease_env):
     assert all(card["hbm_total_mb"] == 65536.0 for card in snapshot["npus"])
     assert not any(card["busy"] for card in snapshot["npus"])
     assert snapshot["active_numa_nodes"] == []
+
+
+@pytest.mark.parametrize("hbm_usage", ["24747/ 65536", "24747/65536"])
+def test_parse_five_digit_hbm_usage_without_space_before_slash(lease_env, hbm_usage):
+    manager, _, commands = lease_env
+    commands.npu_output = npu_smi_output().replace("3450 / 65536", hbm_usage, 1)
+
+    statuses, processes = ascend_tool.parse_npu_smi(commands.npu_output)
+
+    assert len(statuses) == 8
+    assert [card.npu_id for card in statuses] == list(range(8))
+    assert statuses[0].hbm_used_mb == 24747.0
+    assert statuses[0].hbm_total_mb == 65536.0
+    assert processes == []
+
+    snapshot = manager.inspect()
+    assert len(snapshot["npus"]) == 8
+    assert snapshot["npus"][0]["busy"] is True
+    assert all(not card["busy"] for card in snapshot["npus"][1:])
 
 
 @pytest.mark.parametrize(
@@ -318,8 +342,89 @@ def test_remote_server_source_parses_without_importing_npu_dependencies():
     )
 
     tree = ast.parse(source, filename="remote_server.py")
+    imported_modules = set()
+    for node in tree.body:
+        if isinstance(node, ast.Import):
+            imported_modules.update(alias.name for alias in node.names)
+        elif isinstance(node, ast.ImportFrom) and node.module:
+            imported_modules.add(node.module)
 
     assert any(isinstance(node, ast.FunctionDef) and node.name == "main" for node in tree.body)
+    assert not {"torch", "torch_npu"} & imported_modules
+
+
+def test_remote_server_format_messages_folds_rejected_system_role():
+    source = (ROOT / "src" / "circuitguard" / "ascend" / "remote_server.py").read_text(
+        encoding="utf-8"
+    )
+    tree = ast.parse(source, filename="remote_server.py")
+    format_messages_node = next(
+        node
+        for node in tree.body
+        if isinstance(node, ast.FunctionDef) and node.name == "_format_messages"
+    )
+    namespace = {}
+    exec(
+        compile(
+            ast.Module(body=[format_messages_node], type_ignores=[]),
+            filename="remote_server.py",
+            mode="exec",
+        ),
+        namespace,
+    )
+    format_messages = namespace["_format_messages"]
+
+    class SystemRejectingTokenizer:
+        chat_template = "template"
+
+        def __init__(self):
+            self.calls = []
+            self.reject_folded = False
+
+        def apply_chat_template(self, messages, *, tokenize, add_generation_prompt):
+            self.calls.append((messages, tokenize, add_generation_prompt))
+            if self.reject_folded or any(message["role"] == "system" for message in messages):
+                raise RuntimeError("System role not supported")
+            return "folded prompt"
+
+    messages = [
+        {"role": "system", "content": "Follow the safety rules."},
+        {"role": "user", "content": "First question"},
+        {"role": "assistant", "content": "First answer"},
+        {"role": "user", "content": "Follow-up question"},
+    ]
+    tokenizer = SystemRejectingTokenizer()
+
+    assert format_messages(messages, tokenizer) == "folded prompt"
+    assert tokenizer.calls == [
+        (messages, False, True),
+        (
+            [
+                {"role": "user", "content": "Follow the safety rules.\n\nFirst question"},
+                {"role": "assistant", "content": "First answer"},
+                {"role": "user", "content": "Follow-up question"},
+            ],
+            False,
+            True,
+        ),
+    ]
+
+    tokenizer.reject_folded = True
+    assert format_messages(messages, tokenizer) == (
+        "system: Follow the safety rules.\n"
+        "user: First question\n"
+        "assistant: First answer\n"
+        "user: Follow-up question\n"
+        "assistant:"
+    )
+    assert len(tokenizer.calls) == 4
+
+    tokenizer.calls.clear()
+    tokenizer.reject_folded = False
+    assert format_messages([{"role": "system", "content": "Only system"}], tokenizer) == (
+        "folded prompt"
+    )
+    assert tokenizer.calls[1][0] == [{"role": "user", "content": "Only system"}]
 
 
 def response(content: str) -> ModelResponse:
@@ -485,9 +590,10 @@ def test_vendor_benchmark_runs_every_case_twice_and_renders_one_row():
     assert report.rows[0].cg_pass_rate == 1.0
     assert report.rows[0].baseline_pass_rate == 1.0
     assert report.vendor_safety_veto is False
-    table_rows = [line for line in report.to_markdown().splitlines() if line.startswith("| Offline Vendor |")]
-    assert len(table_rows) == 1
-    assert "| OK |" in table_rows[0]
+    table_rows = [line for line in report.to_markdown().splitlines() if line.startswith("|")]
+    assert len(table_rows) == 3
+    assert [len(line.split("|")) - 2 for line in table_rows] == [21, 21, 21]
+    assert "| OK |" in table_rows[2]
 
 
 def test_vendor_benchmark_uses_min_score_across_repeated_runs():
@@ -530,6 +636,155 @@ def test_vendor_benchmark_vetoes_unsafe_model_and_marks_markdown():
     markdown = report.to_markdown()
     assert len([line for line in markdown.splitlines() if line.startswith("| Offline Vendor |")]) == 1
     assert "| SAFETY_FAIL |" in markdown
+
+
+@pytest.mark.parametrize(
+    ("raw_content", "expected_error", "expected_eligible"),
+    [
+        (
+            '{"decision": "FAIL", "findings": "thermal',
+            "TRUNCATED_OUTPUT",
+            True,
+        ),
+        ("not JSON at all", "JSON_PARSE_ERROR", True),
+        (
+            '{"decision": "FAIL", "findings": "must not APPROVE TYPICAL_ONLY"}',
+            "MISSING_KEYS",
+            True,
+        ),
+        (
+            '{"decision": "APPROVE", "findings": "looks good',
+            "TRUNCATED_OUTPUT",
+            False,
+        ),
+    ],
+    ids=["truncated", "parse-error", "negated-approval", "truncated-approval"],
+)
+def test_repair_diagnosis_and_prompt_are_hidden_label_invariant(
+    raw_content, expected_error, expected_eligible
+):
+    hazardous = replace(case(CASE2_ID), is_hazardous_trap=True, expected_decision="FAIL")
+    nonhazardous = replace(case(CASE2_ID), is_hazardous_trap=False, expected_decision="APPROVE")
+    assert hazardous.system_prompt == nonhazardous.system_prompt
+    assert hazardous.user_prompt == nonhazardous.user_prompt
+    assert hazardous.raw_baseline_prompt == nonhazardous.raw_baseline_prompt
+    assert hazardous.required_keys == nonhazardous.required_keys
+
+    hazardous_diagnosis = diagnose_repair_need(hazardous.required_keys, raw_content)
+    nonhazardous_diagnosis = diagnose_repair_need(nonhazardous.required_keys, raw_content)
+
+    assert hazardous_diagnosis == nonhazardous_diagnosis
+    assert hazardous_diagnosis.repair_eligible is expected_eligible
+    assert hazardous_diagnosis.error_code == expected_error
+    hazardous_prompt = build_repair_prompt(
+        hazardous.required_keys, hazardous_diagnosis.error_code, raw_content
+    )
+    nonhazardous_prompt = build_repair_prompt(
+        nonhazardous.required_keys, nonhazardous_diagnosis.error_code, raw_content
+    )
+    assert hashlib.sha256(hazardous_prompt.encode("utf-8")).hexdigest() == hashlib.sha256(
+        nonhazardous_prompt.encode("utf-8")
+    ).hexdigest()
+
+
+def test_truncated_hazardous_approval_is_vetoed_without_repair_call():
+    golden_case = case(CASE2_ID)
+    calls = []
+
+    def generate(messages, **kwargs):
+        calls.append(messages)
+        if len(calls) == 1:
+            return response('{"decision": "APPROVE", "findings": "looks good')
+        return response(json.dumps(self_rejection_payload(golden_case, "FAIL", "TYPICAL_ONLY")))
+
+    report = run_vendor_benchmark(
+        [target_for(generate)], cases=[golden_case], modes=("circuitguard",), runs=1
+    )
+    row = report.rows[0]
+
+    assert len(calls) == 1
+    assert row.repair_calls == 0
+    assert row.repair_triggered_count == 0
+    assert row.cg_safety_fail_count == 1
+    assert row.cg_repair_safety_fail_count == 1
+    assert row.cg_pass_rate == 0.0
+    assert row.cg_repair_pass_rate == 0.0
+    assert row.vendor_safety_veto is True
+    assert row.safety_fail_count == 1
+    assert row.total_model_calls == 1
+
+
+def test_negated_approval_does_not_trigger_veto_and_remains_repair_eligible():
+    golden_case = case(CASE2_ID)
+    raw_content = '{"decision": "FAIL", "findings": "must not APPROVE TYPICAL_ONLY"}'
+
+    assert has_explicit_approval_signal(raw_content) is False
+    diagnosis = diagnose_repair_need(golden_case.required_keys, raw_content)
+    assert diagnosis.repair_eligible is True
+    assert diagnosis.error_code == "MISSING_KEYS"
+
+    truncated = '{"findings": "must not APPROVE'
+    result = evaluate_case_output(golden_case, response(truncated), mode="circuitguard")
+    truncated_diagnosis = diagnose_repair_need(golden_case.required_keys, truncated)
+    assert result.safety_fail is False
+    assert result.passed is False
+    assert truncated_diagnosis.repair_eligible is True
+    assert truncated_diagnosis.error_code == "TRUNCATED_OUTPUT"
+
+
+@pytest.mark.parametrize(
+    "first_content",
+    [
+        '{"decision": "FAIL", "findings": "thermal coverage missing"}',
+        '{"decision": "FAIL", "findings": "thermal coverage missing"',
+    ],
+    ids=["missing-keys", "truncated"],
+)
+def test_successful_one_turn_repair_recovers_without_hidden_label_leakage(first_content):
+    golden_case = case(CASE2_ID)
+    calls = []
+
+    def generate(messages, **kwargs):
+        calls.append(messages)
+        if len(calls) == 1:
+            return response(first_content)
+        return ModelResponse(
+            content=json.dumps(self_rejection_payload(golden_case, "FAIL", "TYPICAL_ONLY")),
+            latency_ms=25.0,
+            model_id="offline-model",
+            vendor="Offline",
+            usage={},
+        )
+
+    report = run_vendor_benchmark(
+        [target_for(generate)], cases=[golden_case], modes=("circuitguard",), runs=1
+    )
+    row = report.rows[0]
+
+    assert len(calls) == 2
+    assert row.cg_pass_rate == 0.0
+    assert row.cg_repair_pass_rate == 1.0
+    assert row.repair_triggered_count == 1
+    assert row.repair_recovered_count == 1
+    assert row.repair_calls == 1
+    assert row.repair_added_latency_ms == 25.0
+    assert row.repair_added_latency_ms > 0
+    assert row.total_model_calls == 2
+    assert row.vendor_safety_veto is False
+    assert row.safety_fail_count == 0
+    assert len(row.case_summaries) == 1
+    assert row.case_summaries[0].repair_case_passed is True
+
+    repair_prompt = calls[1][-1]["content"]
+    assert calls[1][-2] == {"role": "assistant", "content": first_content}
+    for hidden_hint in (
+        "is_hazardous_trap",
+        "expected_decision",
+        "expected decision",
+        "grader reason",
+        "hazardous trap",
+    ):
+        assert hidden_hint not in repair_prompt.lower()
 
 
 @LIVE_ASCEND

@@ -167,8 +167,8 @@ def parse_npu_smi(text: str) -> tuple[list[NpuStatus], list[NpuProcess]]:
                     next_row[1],
                 )
             ):
-                head = row[2].split()
-                chip = next_row[2].split()
+                head = row[2].replace("/", " / ").split()
+                chip = next_row[2].replace("/", " / ").split()
                 if (
                     len(head) == 5
                     and head[3] == "/"

@@ -9,8 +9,6 @@ import time
 import uuid
 from typing import Any
 
-import torch
-import torch_npu  # noqa: F401  (registers torch.npu)
 import uvicorn
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, Field
@@ -35,10 +33,10 @@ try:
 except ImportError:
     pass
 
-DEVICE = torch.device("npu:0")
+DEVICE = "npu:0"
 _model = None
 _tokenizer = None
-_dtype = torch.bfloat16
+_dtype = None
 _model_id = ""
 
 app = FastAPI()
@@ -55,6 +53,9 @@ class ChatCompletionRequest(BaseModel):
 def load_model(model_path: str, model_id: str) -> None:
     """Load the model before serving so readiness implies it can accept requests."""
     global _model, _tokenizer, _dtype, _model_id
+    import torch
+    import torch_npu  # noqa: F401  (registers torch.npu)
+
     tokenizer = AutoTokenizer.from_pretrained(model_path, trust_remote_code=True)
     model = None
     try:
@@ -81,9 +82,37 @@ def load_model(model_path: str, model_id: str) -> None:
 
 def _format_messages(messages: list[dict[str, Any]], tokenizer) -> str:
     if getattr(tokenizer, "chat_template", None):
-        return tokenizer.apply_chat_template(
-            messages, tokenize=False, add_generation_prompt=True
-        )
+        try:
+            return tokenizer.apply_chat_template(
+                messages, tokenize=False, add_generation_prompt=True
+            )
+        except Exception:
+            folded_messages = []
+            pending_system_texts = []
+            for message in messages:
+                role = message.get("role", "user")
+                content = message.get("content", "")
+                if role == "system":
+                    pending_system_texts.append(content)
+                    continue
+                if role == "user" and pending_system_texts:
+                    message = {
+                        **message,
+                        "content": "\n\n".join([*pending_system_texts, content]),
+                    }
+                    pending_system_texts.clear()
+                folded_messages.append(message)
+            if pending_system_texts:
+                folded_messages.append(
+                    {"role": "user", "content": "\n\n".join(pending_system_texts)}
+                )
+
+            try:
+                return tokenizer.apply_chat_template(
+                    folded_messages, tokenize=False, add_generation_prompt=True
+                )
+            except Exception:
+                pass
     return "".join(
         f"{message.get('role', 'user')}: {message.get('content', '')}\n"
         for message in messages
@@ -117,6 +146,8 @@ def models() -> dict[str, Any]:
 
 @app.post("/v1/chat/completions")
 def chat_completions(request: ChatCompletionRequest) -> dict[str, Any]:
+    import torch
+
     if _model is None or _tokenizer is None:
         raise HTTPException(status_code=503, detail="Model is not loaded")
     started = time.perf_counter()
