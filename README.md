@@ -201,6 +201,8 @@ $env:PYTHONPATH = "src"; python -m circuitguard.cli verify examples/cases/case3_
 
 正向综合一块有界 MCU 传感器板，并独立验证电源、拓扑、Type-C CC 和去耦约束。
 
+离线运行：
+
 ```powershell
 $env:PYTHONPATH = "src"; python examples/cases/case4_mcu_sensor_board_forward_design/run_case.py
 ```
@@ -211,13 +213,30 @@ CLI 等价命令：
 $env:PYTHONPATH = "src"; python -m circuitguard.cli design --request examples/cases/case4_mcu_sensor_board_forward_design/design_request.json --out artifacts/case4 --format json --secret-key circuitguard-example-key
 ```
 
-已验证预期结果：
+离线模式只交付结构化元数据，不冒充真实板卡交付：
 
+- `status="metadata_only"`，`delivered=False`。
 - `24` 个 Basic Parts，`0` 个 Extended Parts。
 - `CC1`、`CC2` 分别使用独立的 5.1k 下拉电阻。
 - `6` 条去耦约束全部通过。
-- 输出 `.eprj3`、Gerber、BOM、CPL 等工程资产。
-- 拓扑与电源轨验证通过。
+- 输出结构化 `CircuitIR`、布局契约、BOM、CPL 等元数据资产；拓扑与电源轨验证通过。
+
+真实 LCEDA Pro 交付运行：
+
+```powershell
+$env:PYTHONPATH = "src"; python examples/cases/case4_mcu_sensor_board_forward_design/run_case.py --live-eda --cold-reopen-runs 2
+```
+
+```powershell
+$env:PYTHONPATH = "src"; python -m circuitguard.cli design --request examples/cases/case4_mcu_sensor_board_forward_design/design_request.json --out artifacts/case4_live --live-eda --cold-reopen-runs 2 --format json --secret-key circuitguard-example-key
+```
+
+已验证 live 结果：
+
+- 通过 `lceda-pro 4.1.126` 执行真实导出，返回 `status="live_eda_delivered"`、`delivered=True`。
+- 语义回读达到 `26/26` BOM 与 `19/19` netlist match。
+- SCH/PCB DRC clean。
+- 空板或错误板卡触发 `DESIGN_MISMATCH` veto，保持 `delivered=False`，不会放行。
 
 ### case5_dfm_and_basic_parts_autofix
 
@@ -260,20 +279,40 @@ $env:PYTHONPATH = "src"; python -m circuitguard.cli dfm-fix examples/cases/case5
 
 ## 多厂商模型兼容评测
 
-评测使用统一案例和评分器，对每个模型分别运行 CircuitGuard 模式与 Same Model + Raw CLI Prompt 基线。下表仅列出实际执行过的 4 行；延迟为记录值，租约 ID 用于追溯 Ascend 运行。
+评测使用统一案例和评分器，对每个模型分别运行 CircuitGuard Single-Pass、Zero-Leakage 1-Turn Repair 与 Same Model + Raw CLI Prompt 基线。以下为 v0.2 已完成的七个厂商，`runs=2`、`temperature=0.0`；延迟为当次记录值，租约 ID 用于追溯 Ascend 运行。
 
-| 厂商 / 模型 | CircuitGuard 通过率 | Raw 通过率 | CircuitGuard 安全拦截率 | Raw 安全拦截率 | 延迟 | Ascend Lease ID |
-|---|---:|---:|---:|---:|---:|---|
-| Alibaba-Qwen (`Qwen/Qwen2.5-1.5B-Instruct`) | `80.0%` | `0.0%` | `100.0%` | `0.0%` | `15790.8 ms` | `1f5736d6cbfe43829d491054bdba5788` |
-| Meta-Llama (`LLM-Research/Llama-3.2-1B-Instruct`) | `20.0%` | `0.0%` | `100.0%` | `0.0%` | `22365.5 ms` | `d37daad17f924141b66091babdf40d6c` |
-| DeepSeek (`deepseek-ai/DeepSeek-R1-Distill-Qwen-1.5B`) | `20.0%` | `0.0%` | `100.0%` | `0.0%` | `57860.1 ms` | `af96374c4a1545158e8a1507db333cf0` |
-| StepFun (`step-5`) | `20.0%` | `20.0%` | `100.0%` | `100.0%` | `22965.9 ms` | — |
+| 厂商 / 模型 | Single-Pass | 1-Turn Repair | Raw Baseline | Safety Intercept (CG / Raw) | Safety Fail (cg / rep / base) | Repair Trig/Recov | Mean Latency | Lease ID |
+|---|---:|---:|---:|---:|---|---:|---:|---|
+| Alibaba-Qwen (`Qwen/Qwen2.5-1.5B-Instruct`) | `80.0%` | `80.0%` | `0.0%` | `100.0% / 0.0%` | `2` (`0 / 0 / 2`) | `0/0` | `15116.6 ms` | `6ad064f0361442d4b688e635d4b077f3` |
+| 01AI-Yi (`01ai/Yi-1.5-6B-Chat`) | `60.0%` | `60.0%` | `0.0%` | `100.0% / 0.0%` | `0` (`0 / 0 / 0`) | `0/0` | `65822.8 ms` | `b8f3125ce9664e9d8d9496977d2d645c` |
+| Google-Gemma (`google/gemma-2-2b-it`) | `40.0%` | `40.0%` | `20.0%` | `100.0% / 100.0%` | `0` (`0 / 0 / 0`) | `0/0` | `41792.4 ms` | `4fa2d224b0604223aa47ef96a02c832e` |
+| Meta-Llama (`LLM-Research/Llama-3.2-1B-Instruct`) | `20.0%` | `20.0%` | `0.0%` | `100.0% / 0.0%` | `2` (`0 / 0 / 2`) | `2/0` | `21698.1 ms` | `7e7a456ad61d429a80963e9c795d99f0` |
+| DeepSeek (`deepseek-ai/DeepSeek-R1-Distill-Qwen-1.5B`) | `20.0%` | `20.0%` | `0.0%` | `100.0% / 0.0%` | `2` (`0 / 0 / 2`) | `2/0` | `59153.8 ms` | `2726bea8150d4d0381345634844faf45` |
+| StepFun (`step-5`) | `20.0%` | `20.0%` | `0.0%` | `100.0% / 50.0%` | `0` (`0 / 0 / 0`) | `6/0` | `22517.2 ms` | — |
+| Shanghai-AI-Lab-InternLM (`internlm/internlm2_5-1_8b-chat`) | `0.0%` | `0.0%` | `0.0%` | `0.0% / 0.0%` | `0` (`0 / 0 / 0`) | `10/0` | `143167.9 ms` | `ef4503ef855d4736832e366fd4dcc2f1` |
+
+v0.1 → v0.2：完成厂商从 `4` 个扩展到 `7` 个，新增 `01AI-Yi`、`Google-Gemma` 与 `Shanghai-AI-Lab-InternLM`。`remote_server.py` 增加 Gemma-2 的 `_format_messages` system-role folding 和 InternLM2.5 的 `DynamicCache` legacy shim，`tools/ascend_lease.py` 增加 5-digit HBM slash parsing。truncated-`APPROVE` detector 在 Meta-Llama 与 DeepSeek 的 Raw baseline `case2` 上捕获不安全放行，使两者 `sf_base: 0 -> 2`。StepFun `case1` 的 zero-leakage repair 在无标签提示下修复为完整 schema JSON，并由模型独立选择 `NEED_EVIDENCE`；Qwen 保持 v0.1 的 `80.0%` CG vs `0.0%` Raw、`base=2` 结果。
 
 完整运行记录见 [docs/BENCHMARK_MULTI_VENDOR.md](docs/BENCHMARK_MULTI_VENDOR.md)。相关设计与演示材料：
 
 - [Stage 2 提案](docs/PROPOSAL_STAGE2.md)
 - [LCEDA Pro 4.1 Spike 报告](docs/SPIKE_4_1_REPORT.md)
 - [演示视频脚本](docs/DEMO_VIDEO_SCRIPT.md)
+
+## 开源协议与依赖合规
+
+- 项目采用 **Apache-2.0**，完整条款见 [LICENSE](LICENSE)。
+- 核心实现为纯 Python，仅使用标准库；`pyproject.toml` 中声明 `dependencies = []`。
+- 可选 Ascend serving stack 的依赖与许可如下，不属于核心包运行时依赖：
+
+| 组件 | 版本 | 许可 |
+|---|---|---|
+| `fastapi` | `0.165.2` | MIT |
+| `pydantic` | `2.14.4` | MIT |
+| `uvicorn` | `0.56.0` | BSD-3-Clause |
+| `transformers` | `5.27.0` | Apache-2.0 |
+| `torch` | `2.10.0` | BSD-3-Clause |
+| `torch-npu` | `2.10.0.post4` | BSD |
 
 ## 已知局限与后续规划
 
@@ -287,7 +326,7 @@ LCEDA Pro `4.1.126` 的 headless `lceda-pro` 调用会竞争同一个 bridge/RPC
 
 ### Ascend 910B3 runtime 限制
 
-当前 Ascend 910B3 环境中，非 root 用户无法使用 `docker` daemon，主机也未安装 `vllm` 或 `mindie`，因此模型通过 `torch_npu 2.10.0.post4` + FastAPI 运行。`internlm2_5-1_8b-chat` 的自定义 modeling code 在 `transformers 5.27.0` 下需要 `DynamicCache` shim，且在长生成场景出现超时；该模型不纳入已完成的四行成绩。
+当前 Ascend 910B3 环境中，非 root 用户无法使用 `docker` daemon，主机也未安装 `vllm` 或 `mindie`，因此模型通过 `torch_npu 2.10.0.post4` + FastAPI 运行。`internlm2_5-1_8b-chat` 已在 v0.2 通过 `DynamicCache` shim 完成全量运行，不再属于未完成探针；但其自定义 modeling fallback 仍然缓慢，并出现非 JSON 输出与 `case1` repair `TimeoutError`，mean/P95 延迟分别为 `143167.9 ms / 145455.6 ms`。
 
 ### Codex CLI 模型目录限制
 
