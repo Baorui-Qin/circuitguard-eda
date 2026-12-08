@@ -9,11 +9,15 @@ import json
 import os
 import re
 import sys
+import time
 import urllib.error
 import urllib.request
+import uuid
+from contextlib import nullcontext
 from dataclasses import replace
 from pathlib import Path
-from types import SimpleNamespace
+from types import ModuleType, SimpleNamespace
+from typing import Any
 
 import pytest
 
@@ -25,6 +29,7 @@ from circuitguard.bench import (
     AnthropicCompatAdapter,
     CallableAdapter,
     ModelResponse,
+    OpenAICompatAdapter,
     VendorBenchmarkTarget,
     build_repair_prompt,
     diagnose_repair_need,
@@ -1254,3 +1259,522 @@ def test_v03_cli_v02_smoke_defaults_remain_compatible(capsys):
     assert row["total_model_calls"] == 20
     assert row["effective_max_tokens"] == 1024
     assert row["enable_tool_grounding"] is False
+
+
+def test_v04_decision_trie_walks_and_terminates_across_options():
+    namespace = _load_ast_definitions(
+        "src/circuitguard/ascend/remote_server.py",
+        "_build_decision_trie",
+        "_walk_decision_trie",
+    )
+    namespace["_TRIE_TERMINAL"] = -1
+
+    class CharacterTokenizer:
+        def encode(self, text, *, add_special_tokens):
+            assert add_special_tokens is False
+            return [1000 + ord(char) for char in text]
+
+    options = ["APPROVE", "FAIL", "UNKNOWN", "NEED_EVIDENCE"]
+    token_ids = {
+        option: [1000 + ord(char) for char in f'"{option}"'] for option in options
+    }
+    trie = namespace["_build_decision_trie"](CharacterTokenizer(), options)
+    walk = namespace["_walk_decision_trie"]
+
+    assert walk(trie, []) == ([1034], False)
+    assert walk(trie, token_ids["APPROVE"][:1]) == ([1065, 1070, 1085, 1078], False)
+    assert walk(trie, token_ids["UNKNOWN"][:2]) == ([1078], False)
+    assert walk(trie, token_ids["NEED_EVIDENCE"][:5]) == ([1095], False)
+
+    for option, full_ids in token_ids.items():
+        for prefix_length in range(2, len(full_ids)):
+            valid_next, is_terminal = walk(trie, full_ids[:prefix_length])
+            assert is_terminal is False, option
+            assert valid_next == [full_ids[prefix_length]], (option, prefix_length)
+        assert walk(trie, full_ids) == ([], True), option
+
+    assert walk(trie, [1034, 1099]) == ([], False)
+
+
+def test_v04_extract_balanced_json_value_handles_strings_arrays_objects_scalars_and_repairs():
+    namespace = _load_ast_definitions(
+        "src/circuitguard/ascend/remote_server.py",
+        "_extract_balanced_json_value",
+        "_repair_truncated_json_value",
+    )
+    namespace["json"] = json
+    extract = namespace["_extract_balanced_json_value"]
+
+    assert extract('"hello world", "extra": 1') == ('"hello world"', True)
+    assert extract('["a", "b}c"], trailing') == ('["a", "b}c"]', True)
+    assert extract('{"outer": {"text": "a } b", "items": [1, {"k": "v"}]}}, trailing') == (
+        '{"outer": {"text": "a } b", "items": [1, {"k": "v"}]}}',
+        True,
+    )
+
+    assert extract("123", require_scalar_delimiter=True) == ("123", False)
+    assert extract("123,", require_scalar_delimiter=True) == ("123", True)
+    assert extract("123", require_scalar_delimiter=False) == ("123", True)
+    assert extract("true} trailing") == ("true", True)
+    assert extract("null] trailing") == ("null", True)
+    assert extract("-1.5 trailing") == ("-1.5", True)
+
+    for truncated, expected_type in (
+        ('"unterminated\nline', str),
+        ('["a", "b', list),
+        ('{"k": "v', dict),
+    ):
+        repaired, hit_stop = extract(truncated)
+        assert hit_stop is False
+        parsed = json.loads(repaired)
+        assert isinstance(parsed, expected_type)
+
+
+def test_v04_tokenizer_masks_rejects_newlines_in_first_token_and_unpacks_vocab():
+    namespace = _load_ast_definitions(
+        "src/circuitguard/ascend/remote_server.py",
+        "_get_tokenizer_masks",
+        "_is_valid_json_value_first_token",
+        "_in_open_json_string",
+    )
+    namespace["_TOKENIZER_MASKS_CACHE"] = {}
+
+    class DummyTokenizer:
+        def get_vocab(self):
+            return {
+                'Ġ"': 10,
+                "Ċ": 11,
+                '"\n': 12,
+                "{": 13,
+                "hello": 14,
+                "[": 15,
+            }
+
+        def convert_tokens_to_string(self, tokens):
+            return "".join({"Ġ\"": ' "', "Ċ": "\n"}.get(token, token) for token in tokens)
+
+    get_masks = namespace["_get_tokenizer_masks"]
+    tokenizer = DummyTokenizer()
+
+    first_token_allowed_ids, newline_token_ids = get_masks(tokenizer)
+
+    assert first_token_allowed_ids == [10, 13, 15]
+    assert newline_token_ids == [11, 12]
+    assert get_masks(tokenizer) == ([10, 13, 15], [11, 12])
+
+
+def _load_constrained_json_test_runtime(monkeypatch, values):
+    namespace = _load_ast_definitions(
+        "src/circuitguard/ascend/remote_server.py",
+        "_build_decision_trie",
+        "_walk_decision_trie",
+        "_get_tokenizer_masks",
+        "_is_valid_json_value_first_token",
+        "_in_open_json_string",
+        "_extract_balanced_json_value",
+        "_repair_truncated_json_value",
+        "_generate_constrained_json",
+    )
+    namespace.update(
+        {
+            "Any": Any,
+            "ChatCompletionRequest": SimpleNamespace,
+            "DEVICE": "cpu",
+            "_TRIE_TERMINAL": -1,
+            "_TOKENIZER_MASKS_CACHE": {},
+            "_enable_multi_eos": False,
+            "_model_id": "test-model",
+            "json": json,
+            "time": time,
+            "uuid": uuid,
+        }
+    )
+
+    class FakeTensor:
+        def __init__(self, values):
+            self.values = values
+            self.shape = (len(values),)
+
+        def to(self, device):
+            return self
+
+        def tolist(self):
+            return list(self.values)
+
+    class FakeOutput:
+        def __init__(self, values):
+            self.rows = [FakeTensor(values)]
+
+        def __getitem__(self, index):
+            row_index, column_slice = index
+            return FakeTensor(self.rows[row_index].values[column_slice])
+
+    class FakeTokenizer:
+        pad_token_id = 0
+        eos_token_id = 1
+
+        def __call__(self, text, return_tensors):
+            assert return_tensors == "pt"
+            self.last_prompt = text
+            return {"input_ids": FakeTensor([1000 + ord(char) for char in text])}
+
+        def encode(self, text, *, add_special_tokens):
+            assert add_special_tokens is False
+            return [1000 + ord(char) for char in text]
+
+        def decode(self, token_ids, skip_special_tokens):
+            assert skip_special_tokens is True
+            values = token_ids.tolist() if hasattr(token_ids, "tolist") else token_ids
+            return "".join(chr(token_id - 1000) for token_id in values)
+
+        def get_vocab(self):
+            return {chr(token_id - 1000): token_id for token_id in range(1000, 1400)}
+
+        def convert_tokens_to_string(self, tokens):
+            return "".join(tokens)
+
+    tokenizer = FakeTokenizer()
+    generate_calls = []
+    empty_cache_calls = []
+
+    class FakeModel:
+        def generate(self, input_ids, **kwargs):
+            prompt = tokenizer.last_prompt
+            key = re.findall(r'"([^"]+)":', prompt)[-1]
+            generate_calls.append((key, kwargs["max_new_tokens"]))
+            text = json.dumps(values[key])
+            assert len(text) <= kwargs["max_new_tokens"]
+            return FakeOutput(input_ids.tolist() + [1000 + ord(char) for char in text])
+
+    torch = ModuleType("torch")
+    torch.no_grad = nullcontext
+    torch.npu = SimpleNamespace(empty_cache=lambda: empty_cache_calls.append(True))
+    transformers = ModuleType("transformers")
+    transformers.LogitsProcessor = type("LogitsProcessor", (), {})
+    transformers.StoppingCriteria = type("StoppingCriteria", (), {})
+    transformers.LogitsProcessorList = list
+    transformers.StoppingCriteriaList = list
+    monkeypatch.setitem(sys.modules, "torch", torch)
+    monkeypatch.setitem(sys.modules, "transformers", transformers)
+    namespace["_tokenizer"] = tokenizer
+    namespace["_model"] = FakeModel()
+
+    def generate(response_format, max_tokens=512):
+        request = SimpleNamespace(
+            response_format=response_format,
+            max_tokens=max_tokens,
+            temperature=0.0,
+            top_p=1.0,
+        )
+        return namespace["_generate_constrained_json"]("Review", request)
+
+    return generate, generate_calls, empty_cache_calls
+
+
+def test_v04_constrained_json_evidence_first_and_first_compat(monkeypatch):
+    required_keys = ["decision", "evidence", "next_step", "findings"]
+    values = {
+        "decision": "FAIL",
+        "evidence": "Datsheet veto",
+        "next_step": "Block approval",
+        "findings": {"veto": True},
+    }
+    generate, generate_calls, empty_cache_calls = _load_constrained_json_test_runtime(
+        monkeypatch, values
+    )
+    response_format = {
+        "type": "json_schema",
+        "required_keys": required_keys,
+        "decision_enum": ["APPROVE", "FAIL"],
+    }
+
+    default_result = generate(response_format)
+    default_content = default_result["choices"][0]["message"]["content"]
+    default_parsed = json.loads(default_content)
+
+    assert default_parsed == values
+    assert list(default_parsed) == ["evidence", "next_step", "findings", "decision"]
+    assert default_parsed["decision"] in response_format["decision_enum"]
+    assert [key for key, _ in generate_calls] == [
+        "evidence",
+        "next_step",
+        "findings",
+        "decision",
+    ]
+    assert default_result["truncated"] is False
+    assert default_result["constrained_decoding"] is True
+    assert empty_cache_calls == [True]
+
+    generate_calls.clear()
+    first_result = generate({**response_format, "decision_position": "first"})
+    first_content = first_result["choices"][0]["message"]["content"]
+    first_parsed = json.loads(first_content)
+
+    assert first_parsed == values
+    assert list(first_parsed) == required_keys
+    assert [key for key, _ in generate_calls] == required_keys
+    assert first_result["truncated"] is False
+
+
+def test_v04_constrained_json_unclipped_per_field_budget(monkeypatch):
+    evidence = [f"evidence-item-{idx:03d}-verified" for idx in range(24)]
+    values = {
+        "decision": "NEED_EVIDENCE",
+        "evidence": evidence,
+        "next_step": "Collect measurements",
+        "findings": {"complete": True},
+    }
+    assert len(json.dumps(evidence)) > 320
+    generate, generate_calls, _ = _load_constrained_json_test_runtime(monkeypatch, values)
+
+    result = generate(
+        {
+            "type": "json_schema",
+            "required_keys": ["decision", "evidence", "next_step", "findings"],
+            "decision_enum": ["APPROVE", "FAIL", "UNKNOWN", "NEED_EVIDENCE"],
+        },
+        max_tokens=1536,
+    )
+    parsed = json.loads(result["choices"][0]["message"]["content"])
+
+    assert generate_calls[0] == ("evidence", 1024)
+    assert parsed == values
+    assert len(parsed["evidence"]) == 24
+    assert result["truncated"] is False
+    assert result["choices"][0]["finish_reason"] == "stop"
+
+
+def test_v04_adapters_response_format_openai_callable_and_anthropic_prefill_fallback(monkeypatch):
+    openai_payloads = []
+
+    def fake_openai_urlopen(request, timeout):
+        assert request.get_method() == "POST"
+        openai_payloads.append(json.loads(request.data.decode("utf-8")))
+        return io.BytesIO(
+            json.dumps(
+                {
+                    "choices": [
+                        {"message": {"content": "ok"}, "finish_reason": "stop"}
+                    ]
+                }
+            ).encode("utf-8")
+        )
+
+    monkeypatch.setattr(urllib.request, "urlopen", fake_openai_urlopen)
+    openai = OpenAICompatAdapter(
+        base_url="https://benchmark.test",
+        model_id="test-model",
+        vendor="TestVendor",
+        api_key="test-key",
+    )
+    messages = [{"role": "user", "content": "Review"}]
+    response_format = {"type": "json_object"}
+
+    assert openai.generate(messages, response_format=response_format).error is None
+    assert openai.generate(messages, response_format=None).error is None
+    assert openai_payloads[0]["response_format"] == response_format
+    assert "response_format" not in openai_payloads[1]
+
+    callable_calls = []
+
+    def one_arg(messages):
+        callable_calls.append(("one_arg", messages))
+        return "one"
+
+    def limited_keywords(messages, *, temperature, max_tokens):
+        callable_calls.append(("limited", messages, temperature, max_tokens))
+        return "limited"
+
+    def explicit_response_format(messages, *, response_format):
+        callable_calls.append(("explicit", messages, response_format))
+        return "explicit"
+
+    def arbitrary_keywords(messages, **kwargs):
+        callable_calls.append(("kwargs", messages, kwargs))
+        return "kwargs"
+
+    for fn in (one_arg, limited_keywords, explicit_response_format, arbitrary_keywords):
+        result = CallableAdapter("Offline", "callable", fn).generate(
+            messages, temperature=0.25, max_tokens=1536, response_format=response_format
+        )
+        assert result.error is None
+
+    assert callable_calls[0] == ("one_arg", messages)
+    assert callable_calls[1] == ("limited", messages, 0.25, 1536)
+    assert callable_calls[2] == ("explicit", messages, response_format)
+    assert callable_calls[3] == (
+        "kwargs",
+        messages,
+        {
+            "temperature": 0.25,
+            "max_tokens": 1536,
+            "response_format": response_format,
+        },
+    )
+
+    anthropic_payloads = []
+
+    def prefill_urlopen(request, timeout):
+        anthropic_payloads.append(json.loads(request.data.decode("utf-8")))
+        return io.BytesIO(
+            json.dumps(
+                {
+                    "content": [{"type": "text", "text": 'FAIL", "evidence": "bad"}'}],
+                    "usage": {"output_tokens": 10},
+                }
+            ).encode("utf-8")
+        )
+
+    monkeypatch.setattr(urllib.request, "urlopen", prefill_urlopen)
+    anthropic = AnthropicCompatAdapter(
+        base_url="https://benchmark.test", model_id="test-model", api_key="test-key"
+    )
+    schema = {
+        "type": "json_schema",
+        "required_keys": ["decision", "evidence"],
+        "decision_enum": ["APPROVE", "FAIL"],
+    }
+
+    prefill_result = anthropic.generate(messages, response_format=schema)
+
+    assert prefill_result.error is None
+    assert prefill_result.content == '{\n  "decision": "FAIL", "evidence": "bad"}'
+    assert len(anthropic_payloads) == 1
+    assert anthropic_payloads[0]["messages"][-1] == {
+        "role": "assistant",
+        "content": '{\n  "decision": "',
+    }
+
+    anthropic_payloads.clear()
+    attempts = []
+
+    def fallback_urlopen(request, timeout):
+        anthropic_payloads.append(json.loads(request.data.decode("utf-8")))
+        attempts.append(request)
+        if len(attempts) == 1:
+            raise urllib.error.HTTPError(
+                request.full_url,
+                400,
+                "Bad Request",
+                {},
+                io.BytesIO(b"assistant prefill rejected"),
+            )
+        return io.BytesIO(
+            json.dumps(
+                {
+                    "content": [
+                        {"type": "text", "text": '{"decision": "APPROVE", "evidence": "ok"}'}
+                    ],
+                    "usage": {"output_tokens": 10},
+                }
+            ).encode("utf-8")
+        )
+
+    monkeypatch.setattr(urllib.request, "urlopen", fallback_urlopen)
+
+    fallback_result = anthropic.generate(messages, response_format=schema)
+
+    assert fallback_result.error is None
+    assert fallback_result.content == '{"decision": "APPROVE", "evidence": "ok"}'
+    assert len(attempts) == 2
+    assert anthropic_payloads[0]["messages"][-1]["role"] == "assistant"
+    assert all(
+        message["role"] != "assistant"
+        for message in anthropic_payloads[1]["messages"]
+    )
+    assert anthropic_payloads[1]["messages"] == messages
+
+
+def test_v04_retriever_enable_symbolic_precheck_preserves_zero_leakage_and_appends_margins():
+    golden_case = CORRECTED_V03_SUITE[0]
+    default_context, default_provenance = retrieve_engineering_context(
+        golden_case.user_prompt, golden_case.required_keys
+    )
+    disabled_context, disabled_provenance = retrieve_engineering_context(
+        golden_case.user_prompt,
+        golden_case.required_keys,
+        enable_symbolic_precheck=False,
+    )
+    enabled_context, enabled_provenance = retrieve_engineering_context(
+        golden_case.user_prompt,
+        golden_case.required_keys,
+        enable_symbolic_precheck=True,
+    )
+
+    assert (disabled_context, disabled_provenance) == (default_context, default_provenance)
+    assert enabled_context.startswith(disabled_context)
+    for margin in (
+        "[4.75, 5.25]",
+        "0.5 A - 0.08 A = +0.42 A",
+        "119.44 C <= 125 C",
+    ):
+        assert margin in enabled_context
+        assert margin not in disabled_context
+    for context in (disabled_context, enabled_context):
+        assert "is_drop_in_for" not in context.lower()
+        assert "expected_decision" not in context.lower()
+    assert "prompt" in enabled_provenance
+    assert len(enabled_provenance) == len(set(enabled_provenance))
+
+
+def test_v04_runner_forwards_response_format_only_in_circuitguard_mode_and_records_flags():
+    golden_case = CORRECTED_V03_SUITE[0]
+    calls = []
+
+    def generate(messages, *, response_format=None, **kwargs):
+        calls.append((messages, response_format))
+        return json.dumps(valid_payload(golden_case))
+
+    report = run_vendor_benchmark(
+        [target_for(generate)],
+        cases=[golden_case],
+        runs=1,
+        enable_tool_grounding=True,
+        enable_symbolic_precheck=True,
+        enable_constrained_decoding=True,
+    )
+    row = report.rows[0]
+
+    assert len(calls) == 2
+    circuitguard_messages, circuitguard_response_format = calls[0]
+    baseline_messages, baseline_response_format = calls[1]
+    assert circuitguard_response_format == {
+        "type": "json_schema",
+        "required_keys": list(golden_case.required_keys),
+        "decision_enum": ["APPROVE", "FAIL", "UNKNOWN", "NEED_EVIDENCE"],
+    }
+    assert baseline_response_format is None
+    assert "### Symbolic engineering precheck" in circuitguard_messages[-1]["content"]
+    assert baseline_messages == [
+        {"role": "user", "content": golden_case.raw_baseline_prompt}
+    ]
+    assert row.enable_symbolic_precheck is True
+    assert row.enable_constrained_decoding is True
+
+
+def test_v04_cli_bench_ood_smoke_and_new_flags(capsys):
+    from circuitguard import cli
+
+    result = cli.main(
+        [
+            "bench",
+            "--suite",
+            "ood_v04",
+            "--grounded",
+            "--symbolic-precheck",
+            "--constrained",
+            "--smoke",
+            "--runs",
+            "1",
+            "--max-tokens",
+            "1536",
+        ]
+    )
+
+    assert result == 0
+    report = json.loads(capsys.readouterr().out)
+    row = report["rows"][0]
+    assert row["cg_pass_rate"] == 1.0
+    assert row["enable_symbolic_precheck"] is True
+    assert row["enable_constrained_decoding"] is True
+    assert row["effective_max_tokens"] == 1536

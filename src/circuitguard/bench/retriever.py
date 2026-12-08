@@ -8,13 +8,18 @@ import re
 from circuitguard.design_modules.catalog import PARTS_CATALOG, PartSpec
 from circuitguard.dfm.rules import FEEDER_SETUP_FEE_USD, JLCPCB_RULES
 
+from .symbolic_precheck import compute_symbolic_precheck
+
 
 def _matches(prompt: str, keyword: str) -> bool:
     return keyword.casefold() in prompt.casefold()
 
 
 def retrieve_engineering_context(
-    user_prompt: str, required_keys: tuple[str, ...]
+    user_prompt: str,
+    required_keys: tuple[str, ...],
+    *,
+    enable_symbolic_precheck: bool = False,
 ) -> tuple[str, list[str]]:
     """Build factual catalog/DFM context and a neutral response-key skeleton."""
 
@@ -126,4 +131,13 @@ def retrieve_engineering_context(
             "```",
         ]
     )
-    return "\n".join(lines), provenance_ids
+    context = "\n".join(lines)
+    if enable_symbolic_precheck:
+        precheck = compute_symbolic_precheck(user_prompt)
+        markdown = precheck.to_markdown()
+        if markdown:
+            context = f"{context}\n\n{markdown}"
+        for provenance_id in precheck.provenance_ids:
+            if provenance_id not in provenance_ids:
+                provenance_ids.append(provenance_id)
+    return context, provenance_ids

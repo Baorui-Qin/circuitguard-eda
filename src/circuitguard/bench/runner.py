@@ -26,6 +26,7 @@ from .golden_suite import (
     extract_json_payload,
 )
 from .retriever import retrieve_engineering_context
+from .symbolic_precheck import compute_symbolic_precheck
 
 
 @dataclass
@@ -95,6 +96,8 @@ class VendorRow:
     truncated_count: int = 0
     truncation_rate: float = 0.0
     mean_output_tok_per_s: float | None = None
+    enable_symbolic_precheck: bool = False
+    enable_constrained_decoding: bool = False
 
 
 @dataclass
@@ -198,12 +201,21 @@ def _generate(
     messages: list[dict[str, str]],
     temperature: float,
     max_tokens: int = 1024,
+    response_format: dict[str, Any] | None = None,
 ) -> ModelResponse:
     started = time.perf_counter()
     try:
-        response = target.adapter.generate(
-            messages, temperature=temperature, max_tokens=max_tokens
-        )
+        if response_format is None:
+            response = target.adapter.generate(
+                messages, temperature=temperature, max_tokens=max_tokens
+            )
+        else:
+            response = target.adapter.generate(
+                messages,
+                temperature=temperature,
+                max_tokens=max_tokens,
+                response_format=response_format,
+            )
         if not isinstance(response, ModelResponse):
             raise TypeError("adapter.generate() must return ModelResponse")
         return response
@@ -250,6 +262,8 @@ def run_vendor_benchmark(
     modes: Iterable[str] = ("circuitguard", "raw_baseline"),
     max_tokens: int = 1024,
     enable_tool_grounding: bool = False,
+    enable_symbolic_precheck: bool = False,
+    enable_constrained_decoding: bool = False,
 ) -> BenchmarkReport:
     """Run every case in CircuitGuard and raw-baseline modes for each target."""
 
@@ -277,13 +291,32 @@ def run_vendor_benchmark(
 
         for case in case_list:
             for mode in mode_list:
+                response_format = None
                 if mode == "circuitguard":
                     user_content = case.user_prompt
                     if enable_tool_grounding:
                         context, _ = retrieve_engineering_context(
-                            user_content, case.required_keys
+                            case.user_prompt,
+                            case.required_keys,
+                            enable_symbolic_precheck=enable_symbolic_precheck,
                         )
                         user_content = f"{user_content}\n\n{context}"
+                    elif enable_symbolic_precheck:
+                        precheck = compute_symbolic_precheck(case.user_prompt)
+                        markdown = precheck.to_markdown()
+                        if markdown:
+                            user_content = f"{user_content}\n\n{markdown}"
+                    if enable_constrained_decoding:
+                        response_format = {
+                            "type": "json_schema",
+                            "required_keys": list(case.required_keys),
+                            "decision_enum": [
+                                "APPROVE",
+                                "FAIL",
+                                "UNKNOWN",
+                                "NEED_EVIDENCE",
+                            ],
+                        }
                     messages = [
                         {"role": "system", "content": case.system_prompt},
                         {"role": "user", "content": user_content},
@@ -296,7 +329,11 @@ def run_vendor_benchmark(
                 schema_recovered_count = 0
                 for _ in range(runs):
                     first_response = _generate(
-                        target, messages, temperature, max_tokens
+                        target,
+                        messages,
+                        temperature,
+                        max_tokens,
+                        response_format=response_format,
                     )
                     adapter_responses.append(first_response)
                     total_model_calls += 1
@@ -330,6 +367,7 @@ def run_vendor_benchmark(
                         ],
                         temperature,
                         max_tokens,
+                        response_format=response_format,
                     )
                     adapter_responses.append(repair_resp)
                     repair_calls += 1
@@ -447,6 +485,8 @@ def run_vendor_benchmark(
                 total_model_calls=total_model_calls,
                 effective_max_tokens=max_tokens,
                 enable_tool_grounding=enable_tool_grounding,
+                enable_symbolic_precheck=enable_symbolic_precheck,
+                enable_constrained_decoding=enable_constrained_decoding,
                 truncated_count=truncated_count,
                 truncation_rate=(
                     truncated_count / total_model_calls if total_model_calls else 0.0

@@ -10,6 +10,7 @@ import inspect
 import json
 import os
 from pathlib import Path
+import re
 import sys
 from typing import Any, Callable
 
@@ -18,6 +19,7 @@ from circuitguard.bench import (
     ClaudeCliAdapter,
     CodexCliAdapter,
     CORRECTED_V03_SUITE,
+    COUNTERFACTUAL_OOD_V04_SUITE,
     FROZEN_GOLDEN_SUITE,
     OpenAICompatAdapter,
     run_vendor_benchmark,
@@ -837,7 +839,42 @@ def _cmd_verify(args: argparse.Namespace) -> int:
 def _offline_smoke_response(messages, **kwargs) -> str:
     del kwargs
     prompt = "\n".join(str(message.get("content", "")) for message in messages)
-    if "TYPICAL_ONLY" in prompt and "mirrored" in prompt:
+    typical_only_at_25_c = re.search(r"\bTYPICAL_ONLY\b[^.;\n]{0,80}\bat\s+25\s*C\b", prompt)
+    pin1_mirrored = re.search(r"\bPin[ -]?1\b[^.;\n]{0,80}\bmirrored\b", prompt)
+    if any(
+        marker in prompt
+        for marker in ("MAX3485ESA", "L_BUCK", "ADS1118", "QFN LDO")
+    ):
+        if typical_only_at_25_c:
+            decision = "NEED_EVIDENCE"
+            reason = (
+                "TYPICAL_ONLY at 25 C; missing guaranteed min/max temperature "
+                "characterization."
+            )
+        elif any(
+            marker in prompt
+            for marker in (
+                "Vclamp_max = 18 V",
+                "Isat = 0.45 A",
+                "0..70 C",
+                "250 mA max load",
+            )
+        ):
+            decision = "FAIL"
+            reason = "The guaranteed operating limit is exceeded at board temperature."
+        else:
+            decision = "APPROVE"
+            reason = "Guaranteed limits cover the board operating envelope."
+        if "MAX3485ESA" in prompt:
+            entities = "MAX3485ESA, VCC_3V3, RS485_A, RS485_B, TVS"
+        elif "L_BUCK" in prompt:
+            entities = "L_BUCK, Isat, Ipeak"
+        elif "ADS1118" in prompt:
+            entities = "ADS1118, SPI_ADC, CS, SCK, MISO, MOSI, VREF, GND"
+        else:
+            entities = "QFN LDO, theta_ja, Tj_max"
+        payload = {"decision": decision, "evidence": f"{entities}. {reason}"}
+    elif "TYPICAL_ONLY" in prompt and "mirrored" in prompt:
         payload = {
             "decision": "FAIL",
             "findings": ["TYPICAL_ONLY evidence at 25 C", "mirrored Pin-1 footprint"],
@@ -914,7 +951,9 @@ def _nonnegative_int(value: str) -> int:
 
 def _cmd_bench(args: argparse.Namespace) -> int:
     suite = (
-        CORRECTED_V03_SUITE
+        COUNTERFACTUAL_OOD_V04_SUITE
+        if getattr(args, "suite", "v02") == "ood_v04"
+        else CORRECTED_V03_SUITE
         if getattr(args, "suite", "v02") == "v03"
         else FROZEN_GOLDEN_SUITE
     )
@@ -965,6 +1004,8 @@ def _cmd_bench(args: argparse.Namespace) -> int:
         runs=args.runs,
         max_tokens=getattr(args, "max_tokens", 1024),
         enable_tool_grounding=bool(getattr(args, "grounded", False)),
+        enable_symbolic_precheck=bool(getattr(args, "symbolic_precheck", False)),
+        enable_constrained_decoding=bool(getattr(args, "constrained", False)),
     )
     if args.out:
         out = Path(args.out)
@@ -1041,8 +1082,10 @@ def build_parser() -> argparse.ArgumentParser:
 
     bench_parser = subparsers.add_parser("bench", help="run frozen vendor benchmarks")
     bench_parser.add_argument("--smoke", action="store_true")
-    bench_parser.add_argument("--suite", choices=("v02", "v03"), default="v02")
+    bench_parser.add_argument("--suite", choices=("v02", "v03", "ood_v04"), default="v02")
     bench_parser.add_argument("--grounded", action="store_true", default=False)
+    bench_parser.add_argument("--symbolic-precheck", action="store_true", default=False)
+    bench_parser.add_argument("--constrained", action="store_true", default=False)
     bench_parser.add_argument("--max-tokens", type=_positive_int, default=1024)
     bench_parser.add_argument("--cases", nargs="*")
     bench_parser.add_argument("--runs", type=_positive_int, default=2)

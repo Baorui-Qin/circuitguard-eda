@@ -15,6 +15,9 @@ from dataclasses import dataclass, field
 from typing import Any, Callable
 
 
+_ANTHROPIC_DECISION_PREFILL = '{\n  "decision": "'
+
+
 @dataclass
 class ModelResponse:
     """Normalized response returned by every benchmark adapter."""
@@ -41,6 +44,7 @@ class ModelAdapter(ABC):
         *,
         temperature: float = 0.0,
         max_tokens: int = 1024,
+        response_format: dict[str, Any] | None = None,
     ) -> ModelResponse:
         """Generate one response for a chat-message sequence."""
 
@@ -94,16 +98,19 @@ class OpenAICompatAdapter(ModelAdapter):
         *,
         temperature: float = 0.0,
         max_tokens: int = 1024,
+        response_format: dict[str, Any] | None = None,
     ) -> ModelResponse:
         started = time.perf_counter()
         raw: dict[str, Any] = {}
         try:
-            payload = {
+            payload: dict[str, Any] = {
                 "model": self.model_id,
                 "messages": messages,
                 "temperature": temperature,
                 "max_tokens": max_tokens,
             }
+            if response_format is not None:
+                payload["response_format"] = response_format
             request = urllib.request.Request(
                 f"{self.base_url}/chat/completions",
                 data=json.dumps(payload, ensure_ascii=False).encode("utf-8"),
@@ -185,12 +192,51 @@ class AnthropicCompatAdapter(ModelAdapter):
         )
         self.timeout_s = timeout_s
 
+    def _send_anthropic_request(self, payload: dict[str, Any]) -> dict[str, Any]:
+        request = urllib.request.Request(
+            f"{self.base_url}/v1/messages",
+            data=json.dumps(payload, ensure_ascii=False).encode("utf-8"),
+            headers={
+                "Content-Type": "application/json",
+                "x-api-key": self.api_key,
+                "Authorization": f"Bearer {self.api_key}",
+                "anthropic-version": "2023-06-01",
+            },
+            method="POST",
+        )
+        hostname = urllib.parse.urlparse(self.base_url).hostname
+        if hostname in {"127.0.0.1", "localhost", "::1"}:
+            opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+            response = opener.open(request, timeout=self.timeout_s)
+        else:
+            for attempt in range(4):
+                try:
+                    if attempt == 0:
+                        response = urllib.request.urlopen(request, timeout=self.timeout_s)
+                    else:
+                        opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+                        response = opener.open(request, timeout=self.timeout_s)
+                    break
+                except urllib.error.HTTPError:
+                    raise
+                except (urllib.error.URLError, TimeoutError, OSError):
+                    if attempt == 3:
+                        raise
+                    time.sleep(0.5 * (attempt + 1))
+        with response as http_response:
+            response_body = http_response.read().decode("utf-8")
+        decoded = json.loads(response_body)
+        if not isinstance(decoded, dict):
+            raise ValueError("messages response is not a JSON object")
+        return decoded
+
     def generate(
         self,
         messages: list[dict[str, str]],
         *,
         temperature: float = 0.0,
         max_tokens: int = 1024,
+        response_format: dict[str, Any] | None = None,
     ) -> ModelResponse:
         started = time.perf_counter()
         raw: dict[str, Any] = {}
@@ -208,48 +254,51 @@ class AnthropicCompatAdapter(ModelAdapter):
                 for message in messages
                 if message.get("role") != "system"
             ]
-            payload = {
+            prefill_used = False
+            if (
+                isinstance(response_format, dict)
+                and response_format.get("type") == "json_schema"
+            ):
+                prefill_used = True
+                required_keys = [
+                    str(key)
+                    for key in (response_format.get("required_keys") or [])
+                    if isinstance(key, str) and key.strip()
+                ]
+                decision_enum = [
+                    str(value)
+                    for value in (
+                        response_format.get("decision_enum")
+                        or ["APPROVE", "FAIL", "UNKNOWN", "NEED_EVIDENCE"]
+                    )
+                    if isinstance(value, str) and value.strip()
+                ]
+                if required_keys:
+                    instruction = (
+                        "Output ONLY one compact JSON object with exact keys: "
+                        f"{', '.join(required_keys)} (decision must be one of "
+                        f"{', '.join(decision_enum)}); no <think> essay before JSON."
+                    )
+                    system = f"{system}\n\n{instruction}" if system else instruction
+                api_messages.append(
+                    {"role": "assistant", "content": _ANTHROPIC_DECISION_PREFILL}
+                )
+            payload: dict[str, Any] = {
                 "model": self.model_id,
                 "system": system,
                 "messages": api_messages,
                 "max_tokens": max_tokens,
                 "temperature": temperature,
             }
-            request = urllib.request.Request(
-                f"{self.base_url}/v1/messages",
-                data=json.dumps(payload, ensure_ascii=False).encode("utf-8"),
-                headers={
-                    "Content-Type": "application/json",
-                    "x-api-key": self.api_key,
-                    "Authorization": f"Bearer {self.api_key}",
-                    "anthropic-version": "2023-06-01",
-                },
-                method="POST",
-            )
-            hostname = urllib.parse.urlparse(self.base_url).hostname
-            if hostname in {"127.0.0.1", "localhost", "::1"}:
-                opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
-                response = opener.open(request, timeout=self.timeout_s)
-            else:
-                for attempt in range(4):
-                    try:
-                        if attempt == 0:
-                            response = urllib.request.urlopen(request, timeout=self.timeout_s)
-                        else:
-                            opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
-                            response = opener.open(request, timeout=self.timeout_s)
-                        break
-                    except urllib.error.HTTPError:
-                        raise
-                    except (urllib.error.URLError, TimeoutError, OSError):
-                        if attempt == 3:
-                            raise
-                        time.sleep(0.5 * (attempt + 1))
-            with response as http_response:
-                response_body = http_response.read().decode("utf-8")
-            decoded = json.loads(response_body)
-            if not isinstance(decoded, dict):
-                raise ValueError("messages response is not a JSON object")
+            try:
+                decoded = self._send_anthropic_request(payload)
+            except urllib.error.HTTPError as exc:
+                if not prefill_used or exc.code != 400:
+                    raise
+                api_messages = api_messages[:-1]
+                payload["messages"] = api_messages
+                prefill_used = False
+                decoded = self._send_anthropic_request(payload)
             raw = decoded
             elapsed_s = max(time.perf_counter() - started, 1e-9)
             usage_dict = _integer_usage(decoded.get("usage"))
@@ -269,6 +318,8 @@ class AnthropicCompatAdapter(ModelAdapter):
                 and block.get("type") == "text"
                 and isinstance(block.get("text"), str)
             )
+            if prefill_used and not content.lstrip().startswith("{"):
+                content = f"{_ANTHROPIC_DECISION_PREFILL}{content}"
             return ModelResponse(
                 content=content,
                 latency_ms=(time.perf_counter() - started) * 1000.0,
@@ -312,10 +363,11 @@ class _CliAdapter(ModelAdapter):
         *,
         temperature: float = 0.0,
         max_tokens: int = 1024,
+        response_format: dict[str, Any] | None = None,
     ) -> ModelResponse:
         # The CLIs own their sampling controls; benchmark arguments are accepted
         # to satisfy the common adapter interface.
-        del temperature, max_tokens
+        del temperature, max_tokens, response_format
         started = time.perf_counter()
         raw: dict[str, Any] = {"command": list(self.command)}
         try:
@@ -426,19 +478,25 @@ class CallableAdapter(ModelAdapter):
         *,
         temperature: float = 0.0,
         max_tokens: int = 1024,
+        response_format: dict[str, Any] | None = None,
     ) -> ModelResponse:
         started = time.perf_counter()
         try:
-            options = {"temperature": temperature, "max_tokens": max_tokens}
+            options: dict[str, Any] = {
+                "temperature": temperature,
+                "max_tokens": max_tokens,
+            }
             try:
                 parameters = inspect.signature(self.fn).parameters.values()
             except (ValueError, TypeError):
                 options = {}
             else:
-                if not any(
+                parameters = list(parameters)
+                accepts_kwargs = any(
                     parameter.kind == inspect.Parameter.VAR_KEYWORD
                     for parameter in parameters
-                ):
+                )
+                if not accepts_kwargs:
                     accepted = {
                         parameter.name
                         for parameter in parameters
@@ -451,6 +509,19 @@ class CallableAdapter(ModelAdapter):
                     options = {
                         key: value for key, value in options.items() if key in accepted
                     }
+                if response_format is not None and (
+                    accepts_kwargs
+                    or any(
+                        parameter.name == "response_format"
+                        and parameter.kind
+                        in {
+                            inspect.Parameter.POSITIONAL_OR_KEYWORD,
+                            inspect.Parameter.KEYWORD_ONLY,
+                        }
+                        for parameter in parameters
+                    )
+                ):
+                    options["response_format"] = response_format
             result = self.fn(messages, **options)
             if isinstance(result, ModelResponse):
                 return result

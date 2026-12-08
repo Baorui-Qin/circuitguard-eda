@@ -23,6 +23,11 @@ from .golden_suite import (
     has_decision_approval_lock,
     has_explicit_approval_signal,
 )
+from .ood_triplets import (
+    COUNTERFACTUAL_OOD_V04_SUITE,
+    OOD_CASE_REQUIRED_ENTITIES,
+    evaluate_ood_triplets,
+)
 from .retriever import retrieve_engineering_context
 from .runner import (
     BenchmarkReport,
@@ -31,6 +36,7 @@ from .runner import (
     VendorRow,
     run_vendor_benchmark,
 )
+from .symbolic_precheck import SymbolicPrecheckReport, compute_symbolic_precheck
 
 __all__ = [
     "AnthropicCompatAdapter",
@@ -50,6 +56,11 @@ __all__ = [
     "VendorBenchmarkTarget",
     "VendorCaseSummary",
     "VendorRow",
+    "SymbolicPrecheckReport",
+    "compute_symbolic_precheck",
+    "COUNTERFACTUAL_OOD_V04_SUITE",
+    "OOD_CASE_REQUIRED_ENTITIES",
+    "evaluate_ood_triplets",
     "build_repair_prompt",
     "diagnose_repair_need",
     "evaluate_case_output",
