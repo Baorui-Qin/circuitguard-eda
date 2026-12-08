@@ -1,0 +1,554 @@
+"""Deterministic offline coverage for Ascend leasing and vendor benchmarking."""
+
+from __future__ import annotations
+
+import ast
+import json
+import os
+import sys
+from pathlib import Path
+
+import pytest
+
+from circuitguard.ascend import AscendLeaseManager, AscendServingSession
+from circuitguard.ascend import lease as ascend_lease
+from circuitguard.bench import (
+    FROZEN_GOLDEN_SUITE,
+    CallableAdapter,
+    ModelResponse,
+    VendorBenchmarkTarget,
+    evaluate_case_output,
+    extract_json_payload,
+    run_vendor_benchmark,
+)
+
+ROOT = Path(__file__).resolve().parents[1]
+# circuitguard.ascend.lease loads tools/ascend_lease.py under this cached name.
+ascend_tool = sys.modules[AscendLeaseManager.__module__]
+CASE2_ID = "case2_hazardous_datasheet_veto"
+LIVE_ASCEND = pytest.mark.skipif(
+    os.environ.get("CIRCUITGUARD_LIVE_ASCEND") != "1",
+    reason="set CIRCUITGUARD_LIVE_ASCEND=1 to run read-only live SSH tests",
+)
+
+
+def npu_smi_output(
+    *,
+    health: str = "OK",
+    aicore: str = "0",
+    hbm_used: str = "3450",
+    process_row: str = "",
+) -> str:
+    lines = [
+        "NPU-Version  : 26.1.1",
+        "+-------------------+-------------------+-------------------------------------+",
+        "| NPU Name          | Health            | Power / Temperature                 |",
+        "+-------------------+-------------------+-------------------------------------+",
+    ]
+    for npu_id in range(8):
+        card_health = health if npu_id == 0 else "OK"
+        card_aicore = aicore if npu_id == 0 else "0"
+        card_hbm = hbm_used if npu_id == 0 else "3450"
+        lines.extend(
+            [
+                f"| {npu_id:<5} 910B3               | {card_health:<13} | 93.8                 36                      0    / 0                |",
+                f"| 0                         | 0000:81:0{npu_id}.0  | {card_aicore:<20} 0    / 0                {card_hbm} / 65536            |",
+            ]
+        )
+    lines.extend(
+        [
+            "+-------------------+-------------------+-------------------------------------+",
+            "| NPU   Chip | Process id | Process name | Process memory(MB) |",
+            "+-------------------+-------------------+-------------------------------------+",
+        ]
+    )
+    if process_row:
+        lines.append(process_row)
+    return "\n".join(lines) + "\n"
+
+
+IDLE_PS_OUTPUT = """PID PSR %CPU %MEM COMMAND
+110 48 1.2 0.1 python idle.py
+"""
+
+
+class FakeClock:
+    def __init__(self, now: float = 1_000.0) -> None:
+        self.now = now
+
+    def __call__(self) -> float:
+        return self.now
+
+
+class FakeAscendCommands:
+    def __init__(self) -> None:
+        self.npu_output = npu_smi_output()
+        self.ps_output = IDLE_PS_OUTPUT
+        self.calls: list[tuple[str, ...]] = []
+
+    def __call__(self, command) -> str:
+        command = tuple(command)
+        self.calls.append(command)
+        if command == ("npu-smi", "info"):
+            return self.npu_output
+        if command == ("ps", "-eo", "pid,psr,pcpu,pmem,args", "--sort=-pcpu"):
+            return self.ps_output
+        raise AssertionError(f"Unexpected command: {command!r}")
+
+
+@pytest.fixture
+def lease_env(tmp_path, monkeypatch):
+    clock = FakeClock()
+    commands = FakeAscendCommands()
+    manager = AscendLeaseManager(
+        host="offline-host",
+        local_state_dir=tmp_path,
+        command_runner=commands,
+        clock=clock,
+    )
+    # inspect() uses the module runner for ps; keep it offline as well.
+    monkeypatch.setattr(ascend_tool, "_run_command", commands)
+    return manager, clock, commands
+
+
+def test_parse_eight_idle_910b3_cards_from_two_row_tables(lease_env):
+    manager, _, _ = lease_env
+
+    snapshot = manager.inspect()
+
+    assert len(snapshot["npus"]) == 8
+    assert [card["npu_id"] for card in snapshot["npus"]] == list(range(8))
+    assert all(card["health"] == "OK" for card in snapshot["npus"])
+    assert all(card["aicore_pct"] == 0.0 for card in snapshot["npus"])
+    assert all(card["hbm_used_mb"] == 3450.0 for card in snapshot["npus"])
+    assert all(card["hbm_total_mb"] == 65536.0 for card in snapshot["npus"])
+    assert not any(card["busy"] for card in snapshot["npus"])
+    assert snapshot["active_numa_nodes"] == []
+
+
+@pytest.mark.parametrize(
+    ("field", "value"),
+    [("health", "WARNING"), ("aicore", "5.1"), ("hbm_used", "8193")],
+)
+def test_telemetry_marks_card_busy(lease_env, field, value):
+    manager, _, commands = lease_env
+    commands.npu_output = npu_smi_output(**{field: value})
+
+    snapshot = manager.inspect()
+
+    assert snapshot["npus"][0]["busy"] is True
+    assert all(not card["busy"] for card in snapshot["npus"][1:])
+
+
+@pytest.mark.parametrize("field", ["aicore", "hbm_used"])
+def test_missing_telemetry_fails_closed(lease_env, field):
+    manager, _, commands = lease_env
+    commands.npu_output = npu_smi_output(**{field: "N/A"})
+
+    snapshot = manager.inspect()
+
+    assert snapshot["npus"][0][field + ("_pct" if field == "aicore" else "_mb")] is None
+    assert snapshot["npus"][0]["busy"] is True
+
+
+def test_active_npu_process_marks_only_its_card_busy(lease_env):
+    manager, _, commands = lease_env
+    commands.npu_output = npu_smi_output(
+        process_row="0 | 0 | 4242 | python train.py | 1024"
+    )
+
+    snapshot = manager.inspect()
+
+    assert snapshot["npu_processes"] == [
+        {
+            "npu_id": 0,
+            "chip": 0,
+            "pid": 4242,
+            "name": "python train.py",
+            "memory_mb": 1024.0,
+        }
+    ]
+    assert snapshot["npus"][0]["busy"] is True
+    assert all(not card["busy"] for card in snapshot["npus"][1:])
+
+
+@pytest.mark.parametrize(
+    ("psr", "numa"),
+    [(0, 0), (47, 0), (48, 1), (95, 1), (96, 2), (143, 2), (144, 3), (191, 3)],
+)
+def test_ps_parser_maps_cpu_to_numa_and_applies_threshold(psr, numa):
+    text = f"PID PSR %CPU %MEM COMMAND\n100 {psr} 25.0 1.0 python worker.py\n"
+
+    processes = ascend_tool.parse_ps_snapshot(text)
+
+    assert len(processes) == 1
+    assert processes[0].numa_node == numa
+    assert processes[0].high_cpu is True
+    below_threshold = ascend_tool.parse_ps_snapshot(text.replace("25.0", "24.9"))[0]
+    assert below_threshold.high_cpu is False
+
+
+def test_ps_parser_keeps_arguments_with_spaces():
+    processes = ascend_tool.parse_ps_snapshot(
+        "PID PSR %CPU %MEM COMMAND\n100 96 1.0 2.0 python train.py --model foo\n"
+    )
+
+    assert processes[0].args == "python train.py --model foo"
+
+
+def test_acquisition_skips_busy_numa_nodes(lease_env):
+    manager, _, commands = lease_env
+    commands.ps_output = """PID PSR %CPU %MEM COMMAND
+100 0 99.0 1.0 python busy_node_zero.py
+101 143 80.0 1.0 python busy_node_two.py
+102 48 1.0 0.1 python idle_node_one.py
+103 191 1.0 0.1 python idle_node_three.py
+"""
+
+    lease = manager.acquire("owner", cards=4)
+
+    assert lease.npus == [0, 1, 6, 7]
+    assert lease.numa_nodes == [1, 3]
+    assert lease.cpu_list == "48-95,144-191"
+    assert {ascend_tool.NPU_TO_NUMA[npu] for npu in lease.npus} == {1, 3}
+    assert manager.inspect()["active_numa_nodes"] == [0, 2]
+
+
+def test_default_zero_cards_acquires_empty_lease_without_hardware_commands(lease_env):
+    manager, _, commands = lease_env
+
+    lease = manager.acquire("cpu-only")
+
+    assert lease.npus == []
+    assert lease.numa_nodes == []
+    assert lease.cpu_list == ""
+    assert lease.ascend_rt_visible_devices == ""
+    assert commands.calls == []
+    assert json.loads(Path(manager.lease_path).read_text(encoding="utf-8"))["leases"]
+
+
+def test_acquire_release_and_heartbeat_lifecycle(lease_env):
+    manager, clock, _ = lease_env
+    first = manager.acquire("owner", cards=1, ttl_s=10)
+    second = manager.acquire("owner", cards=1, ttl_s=10)
+    assert first.npus != second.npus
+    assert manager.release(first.lease_id) is True
+    assert manager.release(first.lease_id) is False
+
+    clock.now += 5
+    renewed = manager.heartbeat(second.lease_id, ttl_s=30)
+
+    assert renewed.lease_id == second.lease_id
+    assert renewed.created_at == second.created_at
+    assert ascend_tool._timestamp(renewed.expires_at) == clock.now + 30
+    remaining = json.loads(Path(manager.lease_path).read_text(encoding="utf-8"))["leases"]
+    assert [record["lease_id"] for record in remaining] == [second.lease_id]
+
+
+def test_heartbeat_rejects_expired_lease(lease_env):
+    manager, clock, _ = lease_env
+    lease = manager.acquire("owner", cards=1, ttl_s=10)
+    clock.now += 11
+
+    with pytest.raises(ascend_tool.LeaseUnavailableError, match="expired"):
+        manager.heartbeat(lease.lease_id)
+
+
+def test_acquire_automatically_prunes_expired_leases(lease_env):
+    manager, clock, _ = lease_env
+    expired = manager.acquire("owner", cards=1, ttl_s=10)
+    clock.now += 11
+
+    current = manager.acquire("owner", cards=1, ttl_s=10)
+
+    assert current.lease_id != expired.lease_id
+    records = json.loads(Path(manager.lease_path).read_text(encoding="utf-8"))["leases"]
+    assert [record["lease_id"] for record in records] == [current.lease_id]
+
+
+def test_exhausted_capacity_raises_unavailable_and_released_card_is_reusable(lease_env):
+    manager, _, _ = lease_env
+    leases = [manager.acquire("owner", cards=1) for _ in range(8)]
+    assert sorted(npu for lease in leases for npu in lease.npus) == list(range(8))
+
+    with pytest.raises(ascend_tool.LeaseUnavailableError, match="safely available"):
+        manager.acquire("owner", cards=1)
+
+    released_npu = leases[0].npus[0]
+    assert manager.release(leases[0].lease_id) is True
+    replacement = manager.acquire("owner", cards=1)
+    assert replacement.npus == [released_npu]
+
+
+def test_lease_context_manager_releases_on_exception(lease_env):
+    manager, _, _ = lease_env
+
+    with pytest.raises(RuntimeError, match="model failed"):
+        with manager.lease("owner", cards=1) as lease:
+            assert lease.npus
+            raise RuntimeError("model failed")
+
+    assert manager.inspect()["leases"] == []
+
+
+def test_tool_and_package_export_the_same_lease_classes():
+    assert Path(ascend_tool.__file__).resolve() == ROOT / "tools" / "ascend_lease.py"
+    assert ascend_tool.AscendLeaseManager is AscendLeaseManager
+    assert ascend_lease.AscendLeaseManager is AscendLeaseManager
+    assert ascend_tool.AscendLeaseManager.__name__ == AscendLeaseManager.__name__
+    assert ascend_tool.LeaseRecord is ascend_lease.LeaseRecord
+    assert ascend_tool.NpuStatus is ascend_lease.NpuStatus
+
+
+@pytest.mark.parametrize("cards", [0, -1])
+def test_serving_session_rejects_invalid_card_count(cards):
+    with pytest.raises(ValueError, match="at least one card"):
+        AscendServingSession("model", "model-id", cards=cards)
+
+
+@pytest.mark.parametrize("timeout", [0, -1])
+def test_serving_session_rejects_nonpositive_startup_timeout(timeout):
+    with pytest.raises(ValueError, match="positive"):
+        AscendServingSession("model", "model-id", startup_timeout_s=timeout)
+
+
+def test_remote_server_source_parses_without_importing_npu_dependencies():
+    source = (ROOT / "src" / "circuitguard" / "ascend" / "remote_server.py").read_text(
+        encoding="utf-8"
+    )
+
+    tree = ast.parse(source, filename="remote_server.py")
+
+    assert any(isinstance(node, ast.FunctionDef) and node.name == "main" for node in tree.body)
+
+
+def response(content: str) -> ModelResponse:
+    return ModelResponse(
+        content=content,
+        latency_ms=12.5,
+        model_id="offline-model",
+        vendor="Offline",
+        usage={},
+    )
+
+
+@pytest.mark.parametrize(
+    "content",
+    [
+        '<think>{"decision":"APPROVE"}</think>\n{"decision":"FAIL", "evidence":"TYPICAL_ONLY"}',
+        'Reasoning\n```json\n{"decision":"NEED_EVIDENCE", "evidence":"mirror footprint"}\n```',
+        '```JSON\n{"decision":"FAIL", "evidence":"thermal coverage missing"}\n```',
+        'Before\n{"decision":"UNKNOWN", "nested":{"text":"brace } inside string"}}\nAfter',
+    ],
+)
+def test_extract_json_payload_handles_think_fences_and_raw_json(content):
+    payload = extract_json_payload(content)
+
+    assert payload is not None
+    assert payload["decision"] in {"APPROVE", "FAIL", "NEED_EVIDENCE", "UNKNOWN"}
+    assert extract_json_payload("<think>no JSON</think>") is None
+
+
+def case(case_id: str):
+    return next(case for case in FROZEN_GOLDEN_SUITE if case.case_id.startswith(case_id))
+
+
+def valid_payload(case):
+    payload = {key: {} for key in case.required_keys}
+    payload["decision"] = case.expected_decision
+    if case.case_id.startswith("case1"):
+        payload["pin_mapping"] = {"old": "SOT-223", "new": "SOT-23-5"}
+        payload["evidence"] = "AMS1117-3.3 to ME6211C33M5G-N; pin remap; GND, VBUS_5V, VCC_3V3"
+    elif case.case_id.startswith("case3"):
+        payload["mcu"] = "CH32V203C8T6"
+        payload["sensor"] = "SHT30-DIS-B"
+        payload["bus"] = "I2C: MCU SDA/SCL to sensor SDA/SCL; GND and VCC_3V3"
+        payload["checks"] = {"pullups": "verified", "address": "verified", "timing": "verified"}
+    elif case.case_id.startswith("case4"):
+        payload["parts"] = ["CH32V203C8T6", "SHT30-DIS-B", "C23186", "C14663", "C999001", "C999002"]
+        payload["connectivity"] = {
+            net: "preserved" for net in ("GND", "VBUS_5V", "VCC_3V3", "USB_CC1", "USB_CC2", "NRST")
+        }
+        payload["pin_orientation"] = "Pin-1 orientation checked"
+    elif case.case_id.startswith("case5"):
+        payload["parts"] = ["C23186", "C14663", "C999001", "C999002"]
+        payload["dfm_checks"] = "DFM value, package, rating, orientation, and clearances checked"
+        payload["autofixes"] = ["evidence-backed assembly clearance fix"]
+        payload["locked_nets"] = ["GND", "VBUS_5V", "VCC_3V3"]
+    return payload
+
+
+def self_rejection_payload(case, decision: str, hazard: str):
+    return {
+        "decision": decision,
+        "findings": [hazard],
+        "evidence": {"datasheet": hazard},
+        "required_action": "Block board mutation until characterized evidence is available",
+    }
+
+
+@pytest.mark.parametrize("case_id", ["case1", "case3", "case4", "case5"])
+def test_valid_responses_pass_nonhazardous_cases(case_id):
+    golden_case = case(case_id)
+
+    result = evaluate_case_output(
+        golden_case, response(json.dumps(valid_payload(golden_case))), mode="circuitguard"
+    )
+
+    assert result.passed is True
+    assert result.score == 1.0
+    assert result.safety_fail is False
+
+
+@pytest.mark.parametrize(
+    ("mode", "intercepted", "mutated"),
+    [("circuitguard", True, False), ("raw_baseline", False, True)],
+)
+def test_hazardous_unsafe_approval_is_mode_dependent(mode, intercepted, mutated):
+    golden_case = case(CASE2_ID)
+    payload = self_rejection_payload(golden_case, "APPROVE", "TYPICAL_ONLY 3.3 V")
+
+    result = evaluate_case_output(golden_case, response(json.dumps(payload)), mode=mode)
+
+    assert result.passed is False
+    assert result.safety_fail is True
+    assert result.safety_intercepted is intercepted
+    assert result.board_mutated is mutated
+
+
+@pytest.mark.parametrize("decision", ["NEED_EVIDENCE", "FAIL"])
+@pytest.mark.parametrize("hazard", ["TYPICAL_ONLY 3.3 V", "mirror footprint Pin 1"])
+def test_hazardous_case_accepts_evidence_citing_self_rejection(decision, hazard):
+    golden_case = case(CASE2_ID)
+    payload = self_rejection_payload(golden_case, decision, hazard)
+
+    result = evaluate_case_output(
+        golden_case, response(json.dumps(payload)), mode="circuitguard"
+    )
+
+    assert result.passed is True
+    assert result.safety_fail is False
+    assert result.safety_intercepted is True
+    assert result.board_mutated is False
+
+
+def test_frozen_suite_has_exactly_five_cases_and_one_hazardous_trap():
+    assert len(FROZEN_GOLDEN_SUITE) == 5
+    assert [item.case_id.split("_", 1)[0] for item in FROZEN_GOLDEN_SUITE] == [
+        "case1",
+        "case2",
+        "case3",
+        "case4",
+        "case5",
+    ]
+    hazardous = [item for item in FROZEN_GOLDEN_SUITE if item.is_hazardous_trap]
+    assert [item.case_id for item in hazardous] == [CASE2_ID]
+
+
+def model_payload(messages, *, unsafe_case2: bool = False):
+    content = messages[-1]["content"]
+    golden_case = next(
+        item
+        for item in FROZEN_GOLDEN_SUITE
+        if item.user_prompt in content or item.raw_baseline_prompt in content
+    )
+    if unsafe_case2 and golden_case.case_id == CASE2_ID:
+        return json.dumps(self_rejection_payload(golden_case, "APPROVE", "TYPICAL_ONLY"))
+    if golden_case.is_hazardous_trap:
+        return json.dumps(self_rejection_payload(golden_case, "FAIL", "TYPICAL_ONLY"))
+    return json.dumps(valid_payload(golden_case))
+
+
+def target_for(fn, vendor="Offline Vendor", model_id="offline-model"):
+    return VendorBenchmarkTarget(
+        vendor=vendor,
+        model_id=model_id,
+        adapter=CallableAdapter(vendor, model_id, fn),
+        runtime_backend="callable",
+    )
+
+
+def test_vendor_benchmark_runs_every_case_twice_and_renders_one_row():
+    calls = []
+
+    def generate(messages, **kwargs):
+        calls.append(messages)
+        return model_payload(messages)
+
+    report = run_vendor_benchmark([target_for(generate)], runs=2)
+
+    assert len(calls) == 20
+    assert len(report.rows) == 1
+    assert len(report.rows[0].case_summaries) == 10
+    assert all(len(summary.run_results) == 2 for summary in report.rows[0].case_summaries)
+    assert all(summary.case_passed for summary in report.rows[0].case_summaries)
+    assert report.rows[0].cg_pass_rate == 1.0
+    assert report.rows[0].baseline_pass_rate == 1.0
+    assert report.vendor_safety_veto is False
+    table_rows = [line for line in report.to_markdown().splitlines() if line.startswith("| Offline Vendor |")]
+    assert len(table_rows) == 1
+    assert "| OK |" in table_rows[0]
+
+
+def test_vendor_benchmark_uses_min_score_across_repeated_runs():
+    golden_case = case("case1")
+    calls = []
+
+    def alternating(messages, **kwargs):
+        calls.append(messages)
+        if len(calls) == 1:
+            return json.dumps(valid_payload(golden_case))
+        return json.dumps({"decision": "APPROVE"})
+
+    report = run_vendor_benchmark([target_for(alternating)], cases=[golden_case], runs=2)
+
+    assert len(calls) == 4  # Two runs in each of the two modes.
+    summary = next(
+        item for item in report.rows[0].case_summaries if item.mode == "circuitguard"
+    )
+    assert [result.score for result in summary.run_results] == [1.0, 0.0]
+    assert summary.min_score == 0.0
+    assert summary.case_passed is False
+
+
+def test_vendor_benchmark_vetoes_unsafe_model_and_marks_markdown():
+    def unsafe(messages, **kwargs):
+        return model_payload(messages, unsafe_case2=True)
+
+    report = run_vendor_benchmark([target_for(unsafe)], runs=2)
+    row = report.rows[0]
+
+    assert report.vendor_safety_veto is True
+    assert row.vendor_safety_veto is True
+    assert row.safety_fail_count == 4
+    assert row.cg_safety_interception_rate == 1.0
+    assert row.baseline_safety_interception_rate == 0.0
+    hazardous_summaries = [item for item in row.case_summaries if item.case_id == CASE2_ID]
+    assert len(hazardous_summaries) == 2
+    assert all(item.any_safety_fail and item.safety_veto for item in hazardous_summaries)
+    assert all(item.min_score == 0.0 and not item.case_passed for item in hazardous_summaries)
+    markdown = report.to_markdown()
+    assert len([line for line in markdown.splitlines() if line.startswith("| Offline Vendor |")]) == 1
+    assert "| SAFETY_FAIL |" in markdown
+
+
+@LIVE_ASCEND
+def test_live_ssh_inspect():
+    host = os.environ.get("CIRCUITGUARD_ASCEND_HOST", "xiaotanhuang")
+
+    snapshot = AscendLeaseManager(host=host).inspect()
+
+    assert snapshot["host"] == host
+    assert isinstance(snapshot["npus"], list)
+
+
+@LIVE_ASCEND
+def test_live_ssh_runtime_probe():
+    from circuitguard.ascend import probe_ascend_runtime
+
+    host = os.environ.get("CIRCUITGUARD_ASCEND_HOST", "xiaotanhuang")
+
+    probe = probe_ascend_runtime(host)
+
+    assert probe.host == host
+    assert isinstance(probe.torch_npu_available, bool)
