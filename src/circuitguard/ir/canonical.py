@@ -14,7 +14,9 @@ def _plain(obj: Any) -> Any:
     if isinstance(obj, Enum):
         return _plain(obj.value)
     if is_dataclass(obj) and not isinstance(obj, type):
-        return {f.name: _plain(getattr(obj, f.name)) for f in fields(obj)}
+        # Optional wire extensions must not invalidate digests of legacy boards.
+        return {f.name: _plain(getattr(obj, f.name)) for f in fields(obj)
+                if not (f.metadata.get("omit_default") and getattr(obj, f.name) == f.default)}
     if isinstance(obj, dict):
         if not all(isinstance(k, str) for k in obj):
             raise TypeError("JSON object keys must be strings")

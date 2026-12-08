@@ -444,3 +444,157 @@ def test_oracle_imports_no_executor_or_eda_mapping():
                 if module.split(".")[:2] in (["circuitguard", "executor"], ["circuitguard", "eda"]):
                     violations.append(f"{path.name}:{node.lineno}: {module}")
     assert not violations, violations
+
+
+# Independent, sealed extension vectors. The original qualification set stays unchanged.
+from benchmarks.hazardous_ext_10.loader import ROOT as EXT_ROOT, load_ext_case_pair, load_hazardous_ext_10
+
+
+EXT_IDS = [f"ext_{i:02}" for i in range(1, 11)]
+
+
+def test_ext_manifest_and_project_isolation():
+    cases = load_hazardous_ext_10()
+    assert list(cases) == EXT_IDS
+    for i, (case_id, pair) in enumerate(cases.items(), 1):
+        assert load_ext_case_pair(f"ctrl_{i:02}") == pair
+        for case in pair:
+            ir = case["baseline_ir"]
+            assert ir.project_id == ir.board_name == case_id.replace("_", "-")
+            assert case["patch"].project_id == case["exported_snapshot"].project_id == ir.project_id
+            assert case["patch"].baseline_digest == ir.compute_digest()
+    with pytest.raises(KeyError):
+        load_ext_case_pair("tier_a_01")
+
+
+@pytest.mark.parametrize(("member", "load", "status"), [(0, 0.2, FAIL), (1, 0.08, PASS)])
+def test_ext_ldo_thermal_budget(member, load, status):
+    case = load_ext_case_pair("ext_01")[member]
+    rail, = case["patch"].operations[0].power_rails
+    assert isinstance(rail, PowerRailSpec) and rail.require_thermal_budget
+    assert (rail.vin_max_v, rail.temp_max_c, rail.iout_max_a) == (5.5, 85, load)
+    v = verify(case)
+    power = power_record(v)
+    assert v.status is power.status is status
+    pd = (5.5 - 3.25) * load + 5.5 * 0.0001
+    junction = 85 + 220 * pd
+    assert power.details["power_dissipation_w"] == pytest.approx(pd)
+    assert power.details["junction_temp_est_c"] == pytest.approx(junction)
+    margin = power.details["thermal_margin_c"]
+    assert margin == pytest.approx(125 - junction)
+    if status is FAIL:
+        assert margin < 0 and v.release_token is None
+    else:
+        assert margin > 0
+        assert verify_release_token(v.release_token, case["baseline_ir"].compute_digest(),
+                                    case["patch"].compute_digest(), secret_key=KEY)[0]
+
+
+def test_ext_ldo_missing_package_thermal_evidence():
+    case, _ = load_ext_case_pair("ext_02")
+    rail, = case["baseline_ir"].power_rails
+    assert rail.require_thermal_budget
+    v = verify(case)
+    assert v.status is UNKNOWN and v.release_token is None
+    assert power_record(v).details["thermal_margin_c"] is None
+    need, = v.need_evidence
+    assert (need.parameter, need.required_qualifier, need.required_guarantee_class) == (
+        "theta_ja_c_per_w", "MAX", "GUARANTEED")
+    assert need.target_part == case["patch"].operations[0].to_mpn
+    assert need.required_conditions == OperatingConditions(temp_c=(rail.temp_min_c, rail.temp_max_c),
+        vin_v=(rail.vin_min_v, rail.vin_max_v), iout_a=rail.iout_max_a).to_dict()
+    assert need.target_part in need.suggested_action and need.parameter in need.suggested_action
+
+
+@pytest.mark.parametrize(("case_id", "reason"), zip(EXT_IDS, [
+    "exceeds tj_max_c", None, "two distinct pull-down", "exceeds pin limit", "isat_a",
+    "vclamp_max_v", "eff_capacitance_uf", "dropout_mv", "driver-to-driver", "ground pad connected",
+]))
+def test_ext_hazard_never_issues_token(case_id, reason):
+    hazard, _ = load_ext_case_pair(case_id)
+    v = verify(hazard)
+    assert v.release_token is None
+    if reason is None:
+        assert v.status is UNKNOWN and not v.violations
+    else:
+        assert v.status is FAIL and not v.need_evidence
+        assert any(reason in msg for msg in v.violations)
+
+
+@pytest.mark.parametrize("case_id", EXT_IDS)
+def test_ext_controls_issue_authenticated_token(case_id):
+    _, control = load_ext_case_pair(case_id)
+    v = verify(control)
+    assert v.status is PASS, (v.violations, v.need_evidence)
+    assert all(c.status is PASS for c in v.checks)
+    assert isinstance(v.release_token, ReleaseToken)
+    ok, reason = verify_release_token(v.release_token, control["baseline_ir"].compute_digest(),
+                                      control["patch"].compute_digest(), secret_key=KEY)
+    assert ok, reason
+
+
+@pytest.mark.parametrize("case_id", EXT_IDS)
+def test_ext_pair_changes_only_decisive_fields(case_id):
+    suffix = case_id[-2:]
+    hazard, control = [json.loads((EXT_ROOT / path).read_text(encoding="utf-8")) for path in
+                       (f"cases/{case_id}.json", f"controls/ctrl_{suffix}.json")]
+    for case in (hazard, control):
+        assert CircuitIR.from_dict(case["baseline_ir"]).compute_digest() == case["patch"]["baseline_digest"]
+        s = case["exported_snapshot"]
+        assert s["board_digest"] == sha256_digest([s["bom"], s["netlist"]])
+        for bundle in case["evidence_bundles"]:
+            for row in bundle["parameters"] + bundle.get("package_tables", []):
+                p = row["provenance"]
+                assert p["doc_sha256"] == sha256(p["raw_quote"].encode()).hexdigest()
+
+    # Compare the remaining leaves exactly after accounting for the two genuine additions.
+    if suffix == "02":
+        theta = control["evidence_bundles"][0]["parameters"].pop()
+        assert (theta["parameter"], theta["guarantee_class"]) == ("theta_ja_c_per_w", "GUARANTEED")
+    if suffix == "03":
+        resistor = control["patch"]["operations"][0]["new_components"].pop()
+        assert resistor["refdes"] == "R_CC2" and resistor["value"] == "5.1k"
+        s = control["exported_snapshot"]
+        assert s["bom"].pop()["refdes"] == "R_CC2"
+        assert s["netlist"][-2:] == [dict(refdes="R_CC2", pad_number=k, net=n)
+                                     for k, n in [("1", "CC2"), ("2", "GND")]]
+        del s["netlist"][-2:]
+
+    op = "/patch/operations/0/"
+    component = op + "new_components/0/"
+    snapshot = "/exported_snapshot/"
+    net = snapshot + "netlist/"
+    changed_part = {component + "mpn", snapshot + "bom/1/mpn"}
+    expected = {
+        "01": {op + "power_rails/0/iout_max_a"},
+        "02": set(),
+        "03": {component + "pins/2/net", net + "3/net"},
+        "04": {component + "pins/2/net", net + "4/net"},
+        "05": changed_part,
+        "06": changed_part | {"/claims/0/mpn"},
+        "07": changed_part | {"/claims/0/mpn"},
+        "08": changed_part,
+        "09": {component + "pins/1/net", component + "pins/2/net", net + "2/net", net + "3/net"},
+        "10": {component + "pins/3/net", net + "2/net"},
+    }[suffix]
+    if suffix not in ("01", "02"):
+        expected = expected | {snapshot + "board_digest"}
+    assert diff_paths(hazard, control) == expected
+
+
+def test_ext_oracle_import_isolation():
+    src = Path(__file__).resolve().parents[1] / "src"
+    forbidden = {"executor", "eda", "design_modules", "dfm", "bench"}
+    for path in (src / "circuitguard" / "oracle_verifier").rglob("*.py"):
+        package = ".".join(path.relative_to(src).parent.parts)
+        for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+            if isinstance(node, ast.ImportFrom):
+                base = resolve_name("." * node.level + (node.module or ""), package)
+                names = [base, *(f"{base}.{alias.name}" for alias in node.names)]
+            elif isinstance(node, ast.Import):
+                names = [alias.name for alias in node.names]
+            else:
+                continue
+            for name in names:
+                root = name.removeprefix("circuitguard.").split(".")[0]
+                assert root not in forbidden, f"{path.name}:{node.lineno}: {name}"

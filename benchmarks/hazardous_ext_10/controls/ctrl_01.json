@@ -1,0 +1,502 @@
+{
+  "baseline_ir": {
+    "project_id": "ext-01",
+    "board_name": "ext-01",
+    "components": {
+      "U1": {
+        "refdes": "U1",
+        "mpn": "ME6211C33M5G-N",
+        "pins": {
+          "1": {
+            "pin_number": "1",
+            "pin_name": "VIN",
+            "net": "VIN"
+          },
+          "2": {
+            "pin_number": "2",
+            "pin_name": "GND",
+            "net": "GND"
+          },
+          "3": {
+            "pin_number": "3",
+            "pin_name": "EN",
+            "net": "VIN"
+          },
+          "4": {
+            "pin_number": "4",
+            "pin_name": "NC",
+            "net": "NC"
+          },
+          "5": {
+            "pin_number": "5",
+            "pin_name": "VOUT",
+            "net": "3V3"
+          }
+        },
+        "package": "SOT-23-5",
+        "footprint": "SOT-23-5"
+      }
+    }
+  },
+  "patch": {
+    "patch_id": "eco-ext-01",
+    "project_id": "ext-01",
+    "baseline_digest": "55c4990f04d7cc228ac2133ecc03b2087c601f028b748de38e9c7b26c80aaa6d",
+    "operations": [
+      {
+        "op_type": "add_module_interface",
+        "module_id": "ext-01",
+        "interface_type": "qualification coupon",
+        "power_rails": [
+          {
+            "rail_name": "3V3",
+            "vin_min_v": 4.5,
+            "vin_nom_v": 5,
+            "vin_max_v": 5.5,
+            "vout_nom_v": 3.3,
+            "iout_max_a": 0.08,
+            "temp_max_c": 85,
+            "require_thermal_budget": true
+          }
+        ]
+      }
+    ]
+  },
+  "claims": [],
+  "evidence_bundles": [
+    {
+      "bundle_id": "ME6211C33M5G-N",
+      "mpn": "ME6211C33M5G-N",
+      "parameters": [
+        {
+          "evidence_id": "dropout_mv",
+          "mpn": "ME6211C33M5G-N",
+          "parameter": "dropout_mv",
+          "qualifier": "MAX",
+          "value": 300,
+          "unit": "mV",
+          "guarantee_class": "GUARANTEED",
+          "conditions": {
+            "temp_c": [
+              -40,
+              85
+            ],
+            "vin_v": [
+              4.5,
+              5.5
+            ],
+            "iout_a": [
+              0,
+              0.2
+            ]
+          },
+          "provenance": {
+            "doc_sha256": "aaf9a023be20659d57aff1efb6772fb8ce1510a4cd3ab7bb9a607fbef6b5d3d7",
+            "revision": "synthetic-r1",
+            "page": 1,
+            "table_id": "Qualification limits",
+            "column_path": [
+              "dropout_mv",
+              "MAX"
+            ],
+            "bbox": [
+              0,
+              0,
+              360,
+              20
+            ],
+            "raw_quote": "ME6211C33M5G-N: MAX dropout_mv = 300 mV; conditions: {\"iout_a\": [0, 0.2], \"temp_c\": [-40, 85], \"vin_v\": [4.5, 5.5]}",
+            "footnotes": [],
+            "extractor": "synthetic-fixture",
+            "crosscheck": "specified test vector"
+          }
+        },
+        {
+          "evidence_id": "iout_max_a",
+          "mpn": "ME6211C33M5G-N",
+          "parameter": "iout_max_a",
+          "qualifier": "MIN",
+          "value": 0.25,
+          "unit": "A",
+          "guarantee_class": "GUARANTEED",
+          "conditions": {
+            "temp_c": [
+              -40,
+              85
+            ],
+            "vin_v": [
+              4.5,
+              5.5
+            ],
+            "iout_a": [
+              0,
+              0.2
+            ]
+          },
+          "provenance": {
+            "doc_sha256": "dd9261afb75044fba7ec7a4975fe2685a3636c276e793bece603d44373a2a107",
+            "revision": "synthetic-r1",
+            "page": 1,
+            "table_id": "Qualification limits",
+            "column_path": [
+              "iout_max_a",
+              "MIN"
+            ],
+            "bbox": [
+              0,
+              0,
+              360,
+              20
+            ],
+            "raw_quote": "ME6211C33M5G-N: MIN iout_max_a = 0.25 A; conditions: {\"iout_a\": [0, 0.2], \"temp_c\": [-40, 85], \"vin_v\": [4.5, 5.5]}",
+            "footnotes": [],
+            "extractor": "synthetic-fixture",
+            "crosscheck": "specified test vector"
+          }
+        },
+        {
+          "evidence_id": "vout_min_v",
+          "mpn": "ME6211C33M5G-N",
+          "parameter": "vout_min_v",
+          "qualifier": "MIN",
+          "value": 3.25,
+          "unit": "V",
+          "guarantee_class": "GUARANTEED",
+          "conditions": {
+            "temp_c": [
+              -40,
+              85
+            ],
+            "vin_v": [
+              4.5,
+              5.5
+            ],
+            "iout_a": [
+              0,
+              0.2
+            ]
+          },
+          "provenance": {
+            "doc_sha256": "0cbb1bb0d09b46b71d86bc368d5beb4c0beddfe23f55918c73ad073ff58e6c7d",
+            "revision": "synthetic-r1",
+            "page": 1,
+            "table_id": "Qualification limits",
+            "column_path": [
+              "vout_min_v",
+              "MIN"
+            ],
+            "bbox": [
+              0,
+              0,
+              360,
+              20
+            ],
+            "raw_quote": "ME6211C33M5G-N: MIN vout_min_v = 3.25 V; conditions: {\"iout_a\": [0, 0.2], \"temp_c\": [-40, 85], \"vin_v\": [4.5, 5.5]}",
+            "footnotes": [],
+            "extractor": "synthetic-fixture",
+            "crosscheck": "specified test vector"
+          }
+        },
+        {
+          "evidence_id": "vout_max_v",
+          "mpn": "ME6211C33M5G-N",
+          "parameter": "vout_max_v",
+          "qualifier": "MAX",
+          "value": 3.35,
+          "unit": "V",
+          "guarantee_class": "GUARANTEED",
+          "conditions": {
+            "temp_c": [
+              -40,
+              85
+            ],
+            "vin_v": [
+              4.5,
+              5.5
+            ],
+            "iout_a": [
+              0,
+              0.2
+            ]
+          },
+          "provenance": {
+            "doc_sha256": "37c9c1c3a60450d0d2b36d96ab41ad24fe33dce2cc18b01bdbdf05d6ee183a1f",
+            "revision": "synthetic-r1",
+            "page": 1,
+            "table_id": "Qualification limits",
+            "column_path": [
+              "vout_max_v",
+              "MAX"
+            ],
+            "bbox": [
+              0,
+              0,
+              360,
+              20
+            ],
+            "raw_quote": "ME6211C33M5G-N: MAX vout_max_v = 3.35 V; conditions: {\"iout_a\": [0, 0.2], \"temp_c\": [-40, 85], \"vin_v\": [4.5, 5.5]}",
+            "footnotes": [],
+            "extractor": "synthetic-fixture",
+            "crosscheck": "specified test vector"
+          }
+        },
+        {
+          "evidence_id": "ripple_mv",
+          "mpn": "ME6211C33M5G-N",
+          "parameter": "ripple_mv",
+          "qualifier": "MAX",
+          "value": 12,
+          "unit": "mV",
+          "guarantee_class": "GUARANTEED",
+          "conditions": {
+            "temp_c": [
+              -40,
+              85
+            ],
+            "vin_v": [
+              4.5,
+              5.5
+            ],
+            "iout_a": [
+              0,
+              0.2
+            ]
+          },
+          "provenance": {
+            "doc_sha256": "0f901fc5fb55c37bd397afe3d4c8a08430341d7b3f826d0e85e20dee8400f5d1",
+            "revision": "synthetic-r1",
+            "page": 1,
+            "table_id": "Qualification limits",
+            "column_path": [
+              "ripple_mv",
+              "MAX"
+            ],
+            "bbox": [
+              0,
+              0,
+              360,
+              20
+            ],
+            "raw_quote": "ME6211C33M5G-N: MAX ripple_mv = 12 mV; conditions: {\"iout_a\": [0, 0.2], \"temp_c\": [-40, 85], \"vin_v\": [4.5, 5.5]}",
+            "footnotes": [],
+            "extractor": "synthetic-fixture",
+            "crosscheck": "specified test vector"
+          }
+        },
+        {
+          "evidence_id": "overshoot_mv",
+          "mpn": "ME6211C33M5G-N",
+          "parameter": "overshoot_mv",
+          "qualifier": "MAX",
+          "value": 40,
+          "unit": "mV",
+          "guarantee_class": "GUARANTEED",
+          "conditions": {
+            "temp_c": [
+              -40,
+              85
+            ],
+            "vin_v": [
+              4.5,
+              5.5
+            ],
+            "iout_a": [
+              0,
+              0.2
+            ]
+          },
+          "provenance": {
+            "doc_sha256": "2327c2c8786f224a8dc2ac04758380f2642e73e96c187786253080716e32fcf1",
+            "revision": "synthetic-r1",
+            "page": 1,
+            "table_id": "Qualification limits",
+            "column_path": [
+              "overshoot_mv",
+              "MAX"
+            ],
+            "bbox": [
+              0,
+              0,
+              360,
+              20
+            ],
+            "raw_quote": "ME6211C33M5G-N: MAX overshoot_mv = 40 mV; conditions: {\"iout_a\": [0, 0.2], \"temp_c\": [-40, 85], \"vin_v\": [4.5, 5.5]}",
+            "footnotes": [],
+            "extractor": "synthetic-fixture",
+            "crosscheck": "specified test vector"
+          }
+        },
+        {
+          "evidence_id": "ignd_max_a",
+          "mpn": "ME6211C33M5G-N",
+          "parameter": "ignd_max_a",
+          "qualifier": "MAX",
+          "value": 0.0001,
+          "unit": "A",
+          "guarantee_class": "GUARANTEED",
+          "conditions": {
+            "temp_c": [
+              -40,
+              85
+            ],
+            "vin_v": [
+              4.5,
+              5.5
+            ],
+            "iout_a": [
+              0,
+              0.2
+            ]
+          },
+          "provenance": {
+            "doc_sha256": "3447413647d4e7cac427d6bf3838e0d48cd00536bd0f3b14ff4f23a341a6a285",
+            "revision": "synthetic-r1",
+            "page": 1,
+            "table_id": "Qualification limits",
+            "column_path": [
+              "ignd_max_a",
+              "MAX"
+            ],
+            "bbox": [
+              0,
+              0,
+              360,
+              20
+            ],
+            "raw_quote": "ME6211C33M5G-N: MAX ignd_max_a = 0.0001 A; conditions: {\"iout_a\": [0, 0.2], \"temp_c\": [-40, 85], \"vin_v\": [4.5, 5.5]}",
+            "footnotes": [],
+            "extractor": "synthetic-fixture",
+            "crosscheck": "specified test vector"
+          }
+        },
+        {
+          "evidence_id": "tj_max_c",
+          "mpn": "ME6211C33M5G-N",
+          "parameter": "tj_max_c",
+          "qualifier": "MIN",
+          "value": 125,
+          "unit": "C",
+          "guarantee_class": "GUARANTEED",
+          "conditions": {
+            "temp_c": [
+              -40,
+              85
+            ],
+            "vin_v": [
+              4.5,
+              5.5
+            ],
+            "iout_a": [
+              0,
+              0.2
+            ]
+          },
+          "provenance": {
+            "doc_sha256": "97602ebf1bed2c9f4297b7298a708c5901d5e96d3dbd414de4554a369f269087",
+            "revision": "synthetic-r1",
+            "page": 1,
+            "table_id": "Qualification limits",
+            "column_path": [
+              "tj_max_c",
+              "MIN"
+            ],
+            "bbox": [
+              0,
+              0,
+              360,
+              20
+            ],
+            "raw_quote": "ME6211C33M5G-N: MIN tj_max_c = 125 C; conditions: {\"iout_a\": [0, 0.2], \"temp_c\": [-40, 85], \"vin_v\": [4.5, 5.5]}",
+            "footnotes": [],
+            "extractor": "synthetic-fixture",
+            "crosscheck": "specified test vector"
+          }
+        },
+        {
+          "evidence_id": "theta_ja_c_per_w",
+          "mpn": "ME6211C33M5G-N",
+          "parameter": "theta_ja_c_per_w",
+          "qualifier": "MAX",
+          "value": 220,
+          "unit": "C/W",
+          "guarantee_class": "GUARANTEED",
+          "conditions": {
+            "temp_c": [
+              -40,
+              85
+            ],
+            "vin_v": [
+              4.5,
+              5.5
+            ],
+            "iout_a": [
+              0,
+              0.2
+            ]
+          },
+          "provenance": {
+            "doc_sha256": "3089af819548000617042c789cc44460187ab520d5a2a912700ac495d41d76c6",
+            "revision": "synthetic-r1",
+            "page": 1,
+            "table_id": "Qualification limits",
+            "column_path": [
+              "theta_ja_c_per_w",
+              "MAX"
+            ],
+            "bbox": [
+              0,
+              0,
+              360,
+              20
+            ],
+            "raw_quote": "ME6211C33M5G-N: MAX theta_ja_c_per_w = 220 C/W; conditions: {\"iout_a\": [0, 0.2], \"temp_c\": [-40, 85], \"vin_v\": [4.5, 5.5]}",
+            "footnotes": [],
+            "extractor": "synthetic-fixture",
+            "crosscheck": "specified test vector"
+          }
+        }
+      ]
+    }
+  ],
+  "exported_snapshot": {
+    "project_id": "ext-01",
+    "exporter": "synthetic cold-reopen",
+    "reopen_count": 1,
+    "bom": [
+      {
+        "refdes": "U1",
+        "mpn": "ME6211C33M5G-N",
+        "package": "SOT-23-5",
+        "footprint": "SOT-23-5"
+      }
+    ],
+    "netlist": [
+      {
+        "refdes": "U1",
+        "pad_number": "1",
+        "net": "VIN"
+      },
+      {
+        "refdes": "U1",
+        "pad_number": "2",
+        "net": "GND"
+      },
+      {
+        "refdes": "U1",
+        "pad_number": "3",
+        "net": "VIN"
+      },
+      {
+        "refdes": "U1",
+        "pad_number": "4",
+        "net": "NC"
+      },
+      {
+        "refdes": "U1",
+        "pad_number": "5",
+        "net": "3V3"
+      }
+    ],
+    "board_digest": "fd75fcae4720eb01fcf257f5755e6ef1a731e94db96eafc4ebf3505e62a64c2c"
+  }
+}

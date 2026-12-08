@@ -16,10 +16,11 @@ from circuitguard.ir import (
 from .evidence_gate import (
     CheckResult, ClaimSpec, EvidenceResult, evaluate_claim, guarantee_problem, variant_problem,
 )
-from .geometry import check_pin1_and_chirality, is_ground, _POWER
-from .power_oracle import _regulates, verify_power_rails
+from .geometry import check_pin1_and_chirality, datasheet_ground_pin, is_ground, _POWER
+from .power_oracle import verify_power_rails
 from .topology import (
-    check_cold_reopen_netlist_consistency, check_locked_nets_invariance,
+    _ground_pads, _regulates, check_cold_reopen_netlist_consistency, check_interface_direction_invariants,
+    check_io_voltage_compatibility, check_locked_nets_invariance,
     check_regulator_port_invariants, check_typec_cc_invariants, connections, locked, locked_errors,
 )
 
@@ -259,9 +260,10 @@ def _placement(c: ComponentIR, table: DatasheetPackageTable, ir: CircuitIR, audi
     if physical and physical != {p.pin_number: p.pin_name for p in table.pins}:
         audit.fail(c.refdes, f"{c.refdes}: physical pin definitions disagree with datasheet")
     pads, _ = connections(ir)
+    grounds = _ground_pads(c)
     for p in table.pins:
         net = pads.get((c.refdes, p.pin_number))
-        if net and ((is_ground(p.pin_name) and not is_ground(net)) or
+        if net and (((datasheet_ground_pin(p) or p.pin_number in grounds) and not is_ground(net)) or
                     (p.pin_name.upper() in _POWER and is_ground(net))):
             audit.fail(c.refdes, f"{c.refdes}.{p.pin_number}: {p.pin_name} connected to {net}")
 
@@ -370,11 +372,15 @@ class IndependentOracle:
             audit.add(evaluate_claim(claim, items))
         audit.add(check_typec_cc_invariants(target))
         audit.add(check_regulator_port_invariants(target))
+        audit.add(check_io_voltage_compatibility(target))
+        audit.add(check_interface_direction_invariants(target))
         if exported_snapshot is not None:
             audit.add(check_locked_nets_invariance(baseline_ir, exported_snapshot))
             audit.add(check_cold_reopen_netlist_consistency(target, exported_snapshot, tables))
             audit.add(check_typec_cc_invariants(target, exported_snapshot))
             audit.add(check_regulator_port_invariants(target, exported_snapshot))
+            audit.add(check_io_voltage_compatibility(target, exported_snapshot))
+            audit.add(check_interface_direction_invariants(target, exported_snapshot))
             for row in exported_snapshot.bom:
                 if table := _table(row, bundles, audit, False):
                     audit.add(check_pin1_and_chirality(row.refdes, row.mpn, row.layer, row.rotation_deg,

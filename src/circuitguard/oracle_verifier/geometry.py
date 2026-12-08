@@ -1,7 +1,9 @@
 """Package geometry is expressed in a fixed top-down board coordinate frame."""
 
+import re
+
 from circuitguard.contracts import (
-    CheckRecord, DatasheetPackageTable, PhysicalNetlistRow, VerdictStatus,
+    CheckRecord, DatasheetPackageTable, DatasheetPinEntry, PhysicalNetlistRow, VerdictStatus,
 )
 from circuitguard.ir import Layer
 
@@ -16,6 +18,15 @@ _POWER = {"VIN", "IN", "VDD", "VBUS", "VCC", "VOUT", "OUT"}
 
 def is_ground(name: str) -> bool:
     return name.upper() in _GROUND
+
+
+def ground_pin_name(name: str) -> bool:
+    return is_ground(name) or name.upper() in {"EPAD", "EP", "THERMAL_PAD", "DAP"}
+
+
+def datasheet_ground_pin(pin: DatasheetPinEntry) -> bool:
+    return (ground_pin_name(pin.pin_name) or pin.pin_type.upper() == "GROUND"
+            or bool(re.search(r"\b(?:GND|GROUND)\b", pin.function, re.IGNORECASE)))
 
 
 def expected_pin1_quadrant(base_quadrant: str, layer: Layer | str, rotation_deg: float) -> str:
@@ -63,12 +74,13 @@ def check_pin1_and_chirality(
         elif len(placed_pin_map) != len(pins):
             errors.append("duplicate or missing pin mapping")
     if exported_netlist is not None:
+        ground_pads = {p.pin_number for p in datasheet_table.pins if datasheet_ground_pin(p)}
         rows = [r for r in exported_netlist if r.refdes == component_refdes]
         if {r.pad_number for r in rows} != pins.keys() or len(rows) != len(pins):
             errors.append("physical pad set does not match datasheet")
         for r in rows:
             name = pins.get(r.pad_number, "").upper()
-            if (is_ground(name) and not is_ground(r.net)) or (name in _POWER and is_ground(r.net)):
+            if (r.pad_number in ground_pads and not is_ground(r.net)) or (name in _POWER and is_ground(r.net)):
                 errors.append(f"pad {r.pad_number} ({name}) on {r.net}: power/GND mismatch")
     errors = [f"{component_refdes}: {s}" for s in errors]
     status = VerdictStatus.FAIL if errors else VerdictStatus.UNKNOWN if uncertainty else VerdictStatus.PASS

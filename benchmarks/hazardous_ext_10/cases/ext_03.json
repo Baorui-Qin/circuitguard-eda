@@ -1,0 +1,96 @@
+{
+  "baseline_ir": {
+    "project_id": "ext-03",
+    "board_name": "ext-03",
+    "components": {
+      "R_CC1": {
+        "refdes": "R_CC1",
+        "mpn": "SYN-RD",
+        "pins": {
+          "1": {
+            "pin_number": "1",
+            "pin_name": "1",
+            "net": "CC1"
+          },
+          "2": {
+            "pin_number": "2",
+            "pin_name": "2",
+            "net": "GND"
+          }
+        },
+        "value": "5.1k"
+      }
+    }
+  },
+  "patch": {
+    "patch_id": "eco-ext-03",
+    "project_id": "ext-03",
+    "baseline_digest": "7ef30c7769a2fd5804562f624561c48217cf36ac0dea28521d6a451d3c03f5a4",
+    "operations": [
+      {
+        "op_type": "add_module_interface",
+        "module_id": "ext-03",
+        "interface_type": "qualification coupon",
+        "new_components": [
+          {
+            "refdes": "J1",
+            "mpn": "USB-TYPE-C",
+            "pins": {
+              "1": {
+                "pin_number": "1",
+                "pin_name": "CC1",
+                "net": "CC1"
+              },
+              "2": {
+                "pin_number": "2",
+                "pin_name": "CC2",
+                "net": "CC1"
+              }
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "claims": [],
+  "evidence_bundles": [],
+  "exported_snapshot": {
+    "project_id": "ext-03",
+    "exporter": "synthetic cold-reopen",
+    "reopen_count": 1,
+    "bom": [
+      {
+        "refdes": "R_CC1",
+        "mpn": "SYN-RD",
+        "value": "5.1k"
+      },
+      {
+        "refdes": "J1",
+        "mpn": "USB-TYPE-C"
+      }
+    ],
+    "netlist": [
+      {
+        "refdes": "R_CC1",
+        "pad_number": "1",
+        "net": "CC1"
+      },
+      {
+        "refdes": "R_CC1",
+        "pad_number": "2",
+        "net": "GND"
+      },
+      {
+        "refdes": "J1",
+        "pad_number": "1",
+        "net": "CC1"
+      },
+      {
+        "refdes": "J1",
+        "pad_number": "2",
+        "net": "CC1"
+      }
+    ],
+    "board_digest": "22de2cd5d4648682d02af948c2e4075a036e679a23e365e18cdcce782eede87d"
+  }
+}

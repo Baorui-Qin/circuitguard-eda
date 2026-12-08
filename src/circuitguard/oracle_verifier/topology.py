@@ -6,7 +6,7 @@ from circuitguard.contracts import CheckRecord, DatasheetPackageTable, ExportedB
 from circuitguard.ir import CircuitIR, ComponentIR, PinDirection
 
 from .evidence_gate import CheckResult
-from .geometry import is_ground, _POWER
+from .geometry import datasheet_ground_pin, ground_pin_name, is_ground, _POWER
 
 
 Pad = tuple[str, str]
@@ -45,6 +45,22 @@ def connections(ir: CircuitIR, snapshot: ExportedBoardSnapshot | None = None
 def named_pads(c: ComponentIR) -> dict[str, str]:
     return {**{p.pin_name.upper(): p.pin_number for p in c.pins.values()},
             **{name.upper(): pad for name, pad in c.pin_map.items()}}
+
+
+def _inductors(ir: CircuitIR, pads: dict[Pad, str], sw: str | None, rail: str) -> list[ComponentIR]:
+    if sw is None or sw == rail:
+        return []
+    return [c for c in ir.components.values() if c.refdes.upper().startswith("L")
+            and {n for (r, _), n in pads.items() if r == c.refdes} == {sw, rail}]
+
+
+def _regulates(c: ComponentIR, pads: dict[Pad, str], rail: str, ir: CircuitIR) -> bool:
+    names = named_pads(c)
+    if "GND" not in names or not {"IN", "VIN"} & names.keys():
+        return False
+    if any(pads.get((c.refdes, names[p])) == rail for p in ("VOUT", "OUT") if p in names):
+        return True
+    return bool(_inductors(ir, pads, pads.get((c.refdes, names.get("SW", ""))), rail))
 
 
 def locked(ir: CircuitIR) -> set[str]:
@@ -101,16 +117,18 @@ def check_typec_cc_invariants(ir: CircuitIR, snapshot: ExportedBoardSnapshot | N
         cc = [pads.get((c.refdes, names.get(name, "")), "") for name in ("CC1", "CC2")]
         if cc[0] == cc[1] or any(_open(net) or is_ground(net) for net in cc):
             errors.append(f"{c.refdes}: CC1 and CC2 need distinct non-ground nets, found {cc}")
-            continue
-        for net in cc:
-            matches = []
+        matches_by_net = {net: set() for net in cc}
+        for net, matches in matches_by_net.items():
             for ref, value in values.items():
                 if ref.upper().startswith("R") and _rd(value):
                     ends = [n for (r, _), n in pads.items() if r == ref]
                     if len(ends) == 2 and net in ends and any(is_ground(n) for n in ends):
-                        matches.append(ref)
+                        matches.add(ref)
             if not matches:
                 errors.append(f"{c.refdes}: {net} lacks an independent 4.59-5.61 kOhm pull-down to GND")
+        first, second = (matches_by_net[net] for net in cc)
+        if first & second or len(first | second) < 2:
+            errors.append(f"{c.refdes}: CC1 and CC2 require two distinct pull-down resistors")
     return _result("typec_cc", errors)
 
 
@@ -119,6 +137,10 @@ def check_regulator_port_invariants(ir: CircuitIR, snapshot: ExportedBoardSnapsh
     pads, errors = connections(ir, snapshot)
     for c in ir.components.values():
         names = named_pads(c)
+        for pad in _ground_pads(c):
+            net = pads.get((c.refdes, pad))
+            if net is not None and not is_ground(net):
+                errors.append(f"{c.refdes}.{pad}: ground pad connected to {net!r}")
         inputs = {"VIN", "IN"} & names.keys()
         if not inputs or "GND" not in names or not {"VOUT", "OUT", "SW", "FB"} & names.keys():
             continue
@@ -141,6 +163,82 @@ def check_regulator_port_invariants(ir: CircuitIR, snapshot: ExportedBoardSnapsh
                 if not any(r in candidates and n != net and not _open(n) for (r, _), n in pads.items()):
                     errors.append(f"{c.refdes}: {name} needs a connected {prefix} component")
     return _result("regulator_ports", errors)
+
+
+def _ground_pads(c: ComponentIR) -> set[str]:
+    return ({pad for name, pad in c.pin_map.items() if ground_pin_name(name)}
+            | {p.pin_number for p in c.pins.values()
+               if p.direction is PinDirection.GROUND or ground_pin_name(p.pin_name)})
+
+
+_STANDARD_RAILS = {"VBUS": 5.0, "VBUS_5V": 5.0, "VCC_5V": 5.0, "5V": 5.0,
+                   "VCC_3V3": 3.3, "3V3": 3.3}
+
+
+def _rail_voltages(ir: CircuitIR, pads: dict[Pad, str]) -> dict[str, float]:
+    voltages = {}
+    for rail in ir.power_rails:
+        for c in ir.components.values():
+            if _regulates(c, pads, rail.rail_name, ir):
+                for name, pad in named_pads(c).items():
+                    if name in {"VIN", "IN"} and (net := pads.get((c.refdes, pad))):
+                        voltages[net] = max(voltages.get(net, rail.vin_max_v), rail.vin_max_v)
+    voltages.update({r.rail_name: r.vout_nom_v * (1 + r.vout_tol_pct / 100) for r in ir.power_rails})
+    return {**{n: _STANDARD_RAILS[n.upper()] for n in pads.values() if n.upper() in _STANDARD_RAILS},
+            **voltages}
+
+
+def check_io_voltage_compatibility(ir: CircuitIR, snapshot: ExportedBoardSnapshot | None = None
+                                   ) -> CheckResult:
+    pads, errors = connections(ir, snapshot)
+    rails = _rail_voltages(ir, pads)
+    pullups: dict[str, set[str]] = {}
+    resistor_nets: dict[str, list[str]] = {}
+    for (ref, _), net in pads.items():
+        if ref in ir.components and ref.upper().startswith("R") and len(ir.components[ref].pins) <= 2:
+            resistor_nets.setdefault(ref, []).append(net)
+    for ends in resistor_nets.values():
+        if len(ends) == 2:
+            for net, supply in (ends, reversed(ends)):
+                if supply in rails and not _open(net) and not is_ground(net):
+                    pullups.setdefault(net, set()).add(supply)
+    for c in ir.components.values():
+        for p in c.pins.values():
+            net = pads.get((c.refdes, p.pin_number))
+            if net is None or p.voltage_max_v is None:
+                continue
+            for supply in sorted(pullups.get(net, set()) | ({net} if net in rails else set())):
+                if rails[supply] > p.voltage_max_v:
+                    errors.append(f"{c.refdes}.{p.pin_name} on {net}: {supply} at {rails[supply]:g} V "
+                                  f"exceeds pin limit {p.voltage_max_v:g} V")
+    return _result("io_voltage_compatibility", errors)
+
+
+def check_interface_direction_invariants(ir: CircuitIR, snapshot: ExportedBoardSnapshot | None = None
+                                         ) -> CheckResult:
+    pads, errors = connections(ir, snapshot)
+    supply = set(_rail_voltages(ir, pads))
+    supply.update(n.name for n in ir.nets.values() if n.net_class.upper() in {"POWER", "GROUND"})
+    signals: dict[str, list[tuple[str, str, PinDirection]]] = {}
+    for c in ir.components.values():
+        for p in c.pins.values():
+            net = pads.get((c.refdes, p.pin_number), "")
+            if p.direction in {PinDirection.POWER_IN, PinDirection.POWER_OUT, PinDirection.GROUND}:
+                supply.add(net)
+            if not _open(net) and not is_ground(net) and net.upper() not in {"VIN", "VDD", "VCC", "VOUT"}:
+                signals.setdefault(net, []).append((c.refdes, p.pin_name.upper(), p.direction))
+    for net, pins in signals.items():
+        if net in supply or len(pins) < 2:
+            continue
+        drivers = [f"{r}.{name}" for r, name, d in pins if d is PinDirection.OUTPUT]
+        if len(drivers) >= 2:
+            errors.append(f"{net}: driver-to-driver contention: {', '.join(drivers)}")
+        tx = any(name.startswith("TX") for _, name, _ in pins)
+        rx = any(name.startswith("RX") for _, name, _ in pins)
+        if (tx and not rx and not any(d is PinDirection.INPUT for _, _, d in pins)
+                or rx and not tx and not drivers):
+            errors.append(f"{net}: UART TX/RX swap or missing counterpart")
+    return _result("interface_direction", errors)
 
 
 def check_cold_reopen_netlist_consistency(
@@ -175,12 +273,12 @@ def check_cold_reopen_netlist_consistency(
                 errors.append(f"{ref}: exported pad numbers differ from datasheet")
             for p in table.pins:
                 net = actual.get((ref, p.pin_number), "")
-                if ((is_ground(p.pin_name) and not is_ground(net)) or
+                if ((datasheet_ground_pin(p) and not is_ground(net)) or
                         (p.pin_name.upper() in _POWER and is_ground(net))):
                     errors.append(f"{ref}.{p.pin_number} ({p.pin_name}): incompatible net {net!r}")
-        for p in c.pins.values():
-            if p.direction is PinDirection.GROUND and not is_ground(actual.get((ref, p.pin_number), "")):
-                errors.append(f"{ref}.{p.pin_number}: ground pad not grounded")
+        for pad in _ground_pads(c):
+            if not is_ground(actual.get((ref, pad), "")):
+                errors.append(f"{ref}.{pad}: ground pad not grounded")
     for key in sorted(actual.keys() | expected.keys()):
         if key not in expected and _open(actual[key]) and key[0] in ir.components:
             comp = ir.components[key[0]]

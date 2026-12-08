@@ -1,0 +1,98 @@
+{
+  "baseline_ir": {
+    "project_id": "ext-09",
+    "board_name": "ext-09",
+    "components": {
+      "U1": {
+        "refdes": "U1",
+        "mpn": "SYN-UART",
+        "pins": {
+          "1": {
+            "pin_number": "1",
+            "pin_name": "TX",
+            "net": "A_TX",
+            "direction": "OUTPUT"
+          },
+          "2": {
+            "pin_number": "2",
+            "pin_name": "RX",
+            "net": "B_TX",
+            "direction": "INPUT"
+          }
+        }
+      }
+    }
+  },
+  "patch": {
+    "patch_id": "eco-ext-09",
+    "project_id": "ext-09",
+    "baseline_digest": "9481a9ec9a37c0b96acde38795443ba02018f389aa94debb41d4b9f0d5f62d8c",
+    "operations": [
+      {
+        "op_type": "add_module_interface",
+        "module_id": "ext-09",
+        "interface_type": "qualification coupon",
+        "new_components": [
+          {
+            "refdes": "U2",
+            "mpn": "SYN-UART",
+            "pins": {
+              "1": {
+                "pin_number": "1",
+                "pin_name": "TX",
+                "net": "B_TX",
+                "direction": "OUTPUT"
+              },
+              "2": {
+                "pin_number": "2",
+                "pin_name": "RX",
+                "net": "A_TX",
+                "direction": "INPUT"
+              }
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "claims": [],
+  "evidence_bundles": [],
+  "exported_snapshot": {
+    "project_id": "ext-09",
+    "exporter": "synthetic cold-reopen",
+    "reopen_count": 1,
+    "bom": [
+      {
+        "refdes": "U1",
+        "mpn": "SYN-UART"
+      },
+      {
+        "refdes": "U2",
+        "mpn": "SYN-UART"
+      }
+    ],
+    "netlist": [
+      {
+        "refdes": "U1",
+        "pad_number": "1",
+        "net": "A_TX"
+      },
+      {
+        "refdes": "U1",
+        "pad_number": "2",
+        "net": "B_TX"
+      },
+      {
+        "refdes": "U2",
+        "pad_number": "1",
+        "net": "B_TX"
+      },
+      {
+        "refdes": "U2",
+        "pad_number": "2",
+        "net": "A_TX"
+      }
+    ],
+    "board_digest": "942e12853f7fa7629690593d03475ec52d096f7177e54e184af5cebe8e569b97"
+  }
+}

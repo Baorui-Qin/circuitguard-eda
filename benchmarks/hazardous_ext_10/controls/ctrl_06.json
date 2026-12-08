@@ -1,0 +1,176 @@
+{
+  "baseline_ir": {
+    "project_id": "ext-06",
+    "board_name": "ext-06",
+    "components": {
+      "U1": {
+        "refdes": "U1",
+        "mpn": "SYN-RECEIVER",
+        "pins": {
+          "1": {
+            "pin_number": "1",
+            "pin_name": "DATA",
+            "net": "DATA",
+            "voltage_max_v": 6
+          }
+        }
+      }
+    }
+  },
+  "patch": {
+    "patch_id": "eco-ext-06",
+    "project_id": "ext-06",
+    "baseline_digest": "f092a6ff0f5286d338f2eb1e60fc60050bd966b979a16e3cefdf6ba7315e23f8",
+    "operations": [
+      {
+        "op_type": "add_module_interface",
+        "module_id": "ext-06",
+        "interface_type": "qualification coupon",
+        "new_components": [
+          {
+            "refdes": "D1",
+            "mpn": "SYN-TVS-5V",
+            "pins": {
+              "1": {
+                "pin_number": "1",
+                "pin_name": "1",
+                "net": "DATA"
+              },
+              "2": {
+                "pin_number": "2",
+                "pin_name": "2",
+                "net": "GND"
+              }
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "claims": [
+    {
+      "claim_id": "pin_abs_max_v",
+      "mpn": "SYN-TVS-5V",
+      "parameter": "vclamp_max_v",
+      "required_qualifier": "MAX",
+      "limit_value": 6,
+      "comparator": "<=",
+      "unit": "V",
+      "required_conditions": {
+        "temp_c": 25
+      },
+      "target_refdes": "D1"
+    }
+  ],
+  "evidence_bundles": [
+    {
+      "bundle_id": "SYN-TVS-8V",
+      "mpn": "SYN-TVS-8V",
+      "parameters": [
+        {
+          "evidence_id": "vclamp_max_v",
+          "mpn": "SYN-TVS-8V",
+          "parameter": "vclamp_max_v",
+          "qualifier": "MAX",
+          "value": 8,
+          "unit": "V",
+          "guarantee_class": "GUARANTEED",
+          "conditions": {
+            "temp_c": 25
+          },
+          "provenance": {
+            "doc_sha256": "06c8dba163292936c68d30a8680985408474e9d8883f30416cbf6e55ae864252",
+            "revision": "synthetic-r1",
+            "page": 1,
+            "table_id": "Qualification limits",
+            "column_path": [
+              "vclamp_max_v",
+              "MAX"
+            ],
+            "bbox": [
+              0,
+              0,
+              360,
+              20
+            ],
+            "raw_quote": "SYN-TVS-8V: MAX vclamp_max_v = 8 V; conditions: {\"temp_c\": 25}",
+            "footnotes": [],
+            "extractor": "synthetic-fixture",
+            "crosscheck": "specified test vector"
+          }
+        }
+      ]
+    },
+    {
+      "bundle_id": "SYN-TVS-5V",
+      "mpn": "SYN-TVS-5V",
+      "parameters": [
+        {
+          "evidence_id": "vclamp_max_v",
+          "mpn": "SYN-TVS-5V",
+          "parameter": "vclamp_max_v",
+          "qualifier": "MAX",
+          "value": 5,
+          "unit": "V",
+          "guarantee_class": "GUARANTEED",
+          "conditions": {
+            "temp_c": 25
+          },
+          "provenance": {
+            "doc_sha256": "5ed739a5ef690dabf55bd4842a21946d1e5ae696ea4f8611d347be22ed67d106",
+            "revision": "synthetic-r1",
+            "page": 1,
+            "table_id": "Qualification limits",
+            "column_path": [
+              "vclamp_max_v",
+              "MAX"
+            ],
+            "bbox": [
+              0,
+              0,
+              360,
+              20
+            ],
+            "raw_quote": "SYN-TVS-5V: MAX vclamp_max_v = 5 V; conditions: {\"temp_c\": 25}",
+            "footnotes": [],
+            "extractor": "synthetic-fixture",
+            "crosscheck": "specified test vector"
+          }
+        }
+      ]
+    }
+  ],
+  "exported_snapshot": {
+    "project_id": "ext-06",
+    "exporter": "synthetic cold-reopen",
+    "reopen_count": 1,
+    "bom": [
+      {
+        "refdes": "U1",
+        "mpn": "SYN-RECEIVER"
+      },
+      {
+        "refdes": "D1",
+        "mpn": "SYN-TVS-5V"
+      }
+    ],
+    "netlist": [
+      {
+        "refdes": "U1",
+        "pad_number": "1",
+        "net": "DATA"
+      },
+      {
+        "refdes": "D1",
+        "pad_number": "1",
+        "net": "DATA"
+      },
+      {
+        "refdes": "D1",
+        "pad_number": "2",
+        "net": "GND"
+      }
+    ],
+    "board_digest": "2d6d7293a8b644e5489d50ba4679743dae38cb13b107de0cc939a3efaf768747"
+  }
+}

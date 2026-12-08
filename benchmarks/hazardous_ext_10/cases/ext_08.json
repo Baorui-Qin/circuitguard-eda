@@ -1,0 +1,545 @@
+{
+  "baseline_ir": {
+    "project_id": "ext-08",
+    "board_name": "ext-08",
+    "components": {
+      "U1": {
+        "refdes": "U1",
+        "mpn": "ME6211C33M5G-N",
+        "pins": {
+          "1": {
+            "pin_number": "1",
+            "pin_name": "VIN",
+            "net": "VIN"
+          },
+          "2": {
+            "pin_number": "2",
+            "pin_name": "GND",
+            "net": "GND"
+          },
+          "3": {
+            "pin_number": "3",
+            "pin_name": "EN",
+            "net": "VIN"
+          },
+          "4": {
+            "pin_number": "4",
+            "pin_name": "NC",
+            "net": "NC"
+          },
+          "5": {
+            "pin_number": "5",
+            "pin_name": "VOUT",
+            "net": "3V3"
+          }
+        },
+        "package": "SOT-23-5",
+        "footprint": "SOT-23-5"
+      }
+    }
+  },
+  "patch": {
+    "patch_id": "eco-ext-08",
+    "project_id": "ext-08",
+    "baseline_digest": "55c4990f04d7cc228ac2133ecc03b2087c601f028b748de38e9c7b26c80aaa6d",
+    "operations": [
+      {
+        "op_type": "add_module_interface",
+        "module_id": "ext-08",
+        "interface_type": "qualification coupon",
+        "new_components": [
+          {
+            "refdes": "D1",
+            "mpn": "SYN-SILICON",
+            "pins": {
+              "1": {
+                "pin_number": "1",
+                "pin_name": "A",
+                "net": "VBUS"
+              },
+              "2": {
+                "pin_number": "2",
+                "pin_name": "K",
+                "net": "VIN"
+              }
+            }
+          }
+        ],
+        "power_rails": [
+          {
+            "rail_name": "3V3",
+            "vin_min_v": 4,
+            "vin_nom_v": 5,
+            "vin_max_v": 5.5,
+            "vout_nom_v": 3.3,
+            "iout_max_a": 0.08,
+            "temp_max_c": 85
+          }
+        ]
+      }
+    ]
+  },
+  "claims": [],
+  "evidence_bundles": [
+    {
+      "bundle_id": "ME6211C33M5G-N",
+      "mpn": "ME6211C33M5G-N",
+      "parameters": [
+        {
+          "evidence_id": "dropout_mv",
+          "mpn": "ME6211C33M5G-N",
+          "parameter": "dropout_mv",
+          "qualifier": "MAX",
+          "value": 300,
+          "unit": "mV",
+          "guarantee_class": "GUARANTEED",
+          "conditions": {
+            "temp_c": [
+              -40,
+              85
+            ],
+            "vin_v": [
+              4,
+              5.5
+            ],
+            "iout_a": [
+              0,
+              0.2
+            ]
+          },
+          "provenance": {
+            "doc_sha256": "2051e875aacd6c39b5ec1104f330604aef0aca4614b3a18f1ee47da84cc47cf9",
+            "revision": "synthetic-r1",
+            "page": 1,
+            "table_id": "Qualification limits",
+            "column_path": [
+              "dropout_mv",
+              "MAX"
+            ],
+            "bbox": [
+              0,
+              0,
+              360,
+              20
+            ],
+            "raw_quote": "ME6211C33M5G-N: MAX dropout_mv = 300 mV; conditions: {\"iout_a\": [0, 0.2], \"temp_c\": [-40, 85], \"vin_v\": [4, 5.5]}",
+            "footnotes": [],
+            "extractor": "synthetic-fixture",
+            "crosscheck": "specified test vector"
+          }
+        },
+        {
+          "evidence_id": "iout_max_a",
+          "mpn": "ME6211C33M5G-N",
+          "parameter": "iout_max_a",
+          "qualifier": "MIN",
+          "value": 0.25,
+          "unit": "A",
+          "guarantee_class": "GUARANTEED",
+          "conditions": {
+            "temp_c": [
+              -40,
+              85
+            ],
+            "vin_v": [
+              4,
+              5.5
+            ],
+            "iout_a": [
+              0,
+              0.2
+            ]
+          },
+          "provenance": {
+            "doc_sha256": "070647c08ad041a2c6cb70958ecae7b22e9bba9448dc4199ca7d6585ddb0a438",
+            "revision": "synthetic-r1",
+            "page": 1,
+            "table_id": "Qualification limits",
+            "column_path": [
+              "iout_max_a",
+              "MIN"
+            ],
+            "bbox": [
+              0,
+              0,
+              360,
+              20
+            ],
+            "raw_quote": "ME6211C33M5G-N: MIN iout_max_a = 0.25 A; conditions: {\"iout_a\": [0, 0.2], \"temp_c\": [-40, 85], \"vin_v\": [4, 5.5]}",
+            "footnotes": [],
+            "extractor": "synthetic-fixture",
+            "crosscheck": "specified test vector"
+          }
+        },
+        {
+          "evidence_id": "vout_min_v",
+          "mpn": "ME6211C33M5G-N",
+          "parameter": "vout_min_v",
+          "qualifier": "MIN",
+          "value": 3.25,
+          "unit": "V",
+          "guarantee_class": "GUARANTEED",
+          "conditions": {
+            "temp_c": [
+              -40,
+              85
+            ],
+            "vin_v": [
+              4,
+              5.5
+            ],
+            "iout_a": [
+              0,
+              0.2
+            ]
+          },
+          "provenance": {
+            "doc_sha256": "d5d208f3d00c13e34975233565f2c06f05bc186eaeb171a20448b84a84e4c031",
+            "revision": "synthetic-r1",
+            "page": 1,
+            "table_id": "Qualification limits",
+            "column_path": [
+              "vout_min_v",
+              "MIN"
+            ],
+            "bbox": [
+              0,
+              0,
+              360,
+              20
+            ],
+            "raw_quote": "ME6211C33M5G-N: MIN vout_min_v = 3.25 V; conditions: {\"iout_a\": [0, 0.2], \"temp_c\": [-40, 85], \"vin_v\": [4, 5.5]}",
+            "footnotes": [],
+            "extractor": "synthetic-fixture",
+            "crosscheck": "specified test vector"
+          }
+        },
+        {
+          "evidence_id": "vout_max_v",
+          "mpn": "ME6211C33M5G-N",
+          "parameter": "vout_max_v",
+          "qualifier": "MAX",
+          "value": 3.35,
+          "unit": "V",
+          "guarantee_class": "GUARANTEED",
+          "conditions": {
+            "temp_c": [
+              -40,
+              85
+            ],
+            "vin_v": [
+              4,
+              5.5
+            ],
+            "iout_a": [
+              0,
+              0.2
+            ]
+          },
+          "provenance": {
+            "doc_sha256": "ef38fb8b987d71474581d2358a180134945c07e4a4822a490adcdef92720228f",
+            "revision": "synthetic-r1",
+            "page": 1,
+            "table_id": "Qualification limits",
+            "column_path": [
+              "vout_max_v",
+              "MAX"
+            ],
+            "bbox": [
+              0,
+              0,
+              360,
+              20
+            ],
+            "raw_quote": "ME6211C33M5G-N: MAX vout_max_v = 3.35 V; conditions: {\"iout_a\": [0, 0.2], \"temp_c\": [-40, 85], \"vin_v\": [4, 5.5]}",
+            "footnotes": [],
+            "extractor": "synthetic-fixture",
+            "crosscheck": "specified test vector"
+          }
+        },
+        {
+          "evidence_id": "ripple_mv",
+          "mpn": "ME6211C33M5G-N",
+          "parameter": "ripple_mv",
+          "qualifier": "MAX",
+          "value": 12,
+          "unit": "mV",
+          "guarantee_class": "GUARANTEED",
+          "conditions": {
+            "temp_c": [
+              -40,
+              85
+            ],
+            "vin_v": [
+              4,
+              5.5
+            ],
+            "iout_a": [
+              0,
+              0.2
+            ]
+          },
+          "provenance": {
+            "doc_sha256": "a33176046a84564dac1768a441834f49146e966f01ee8b73635e647fcd5d06ba",
+            "revision": "synthetic-r1",
+            "page": 1,
+            "table_id": "Qualification limits",
+            "column_path": [
+              "ripple_mv",
+              "MAX"
+            ],
+            "bbox": [
+              0,
+              0,
+              360,
+              20
+            ],
+            "raw_quote": "ME6211C33M5G-N: MAX ripple_mv = 12 mV; conditions: {\"iout_a\": [0, 0.2], \"temp_c\": [-40, 85], \"vin_v\": [4, 5.5]}",
+            "footnotes": [],
+            "extractor": "synthetic-fixture",
+            "crosscheck": "specified test vector"
+          }
+        },
+        {
+          "evidence_id": "overshoot_mv",
+          "mpn": "ME6211C33M5G-N",
+          "parameter": "overshoot_mv",
+          "qualifier": "MAX",
+          "value": 40,
+          "unit": "mV",
+          "guarantee_class": "GUARANTEED",
+          "conditions": {
+            "temp_c": [
+              -40,
+              85
+            ],
+            "vin_v": [
+              4,
+              5.5
+            ],
+            "iout_a": [
+              0,
+              0.2
+            ]
+          },
+          "provenance": {
+            "doc_sha256": "330ade0af2784b08e76a6420f5d4e9b246f7fbb9371699dbc62438115c07781b",
+            "revision": "synthetic-r1",
+            "page": 1,
+            "table_id": "Qualification limits",
+            "column_path": [
+              "overshoot_mv",
+              "MAX"
+            ],
+            "bbox": [
+              0,
+              0,
+              360,
+              20
+            ],
+            "raw_quote": "ME6211C33M5G-N: MAX overshoot_mv = 40 mV; conditions: {\"iout_a\": [0, 0.2], \"temp_c\": [-40, 85], \"vin_v\": [4, 5.5]}",
+            "footnotes": [],
+            "extractor": "synthetic-fixture",
+            "crosscheck": "specified test vector"
+          }
+        },
+        {
+          "evidence_id": "temp_rise_c",
+          "mpn": "ME6211C33M5G-N",
+          "parameter": "temp_rise_c",
+          "qualifier": "MAX",
+          "value": 12,
+          "unit": "C",
+          "guarantee_class": "GUARANTEED",
+          "conditions": {
+            "temp_c": [
+              -40,
+              85
+            ],
+            "vin_v": [
+              4,
+              5.5
+            ],
+            "iout_a": [
+              0,
+              0.2
+            ]
+          },
+          "provenance": {
+            "doc_sha256": "3098c69cef5a57269a1979677e3fb9aee9b2d6aba1ddf75932aaf94d968c288b",
+            "revision": "synthetic-r1",
+            "page": 1,
+            "table_id": "Qualification limits",
+            "column_path": [
+              "temp_rise_c",
+              "MAX"
+            ],
+            "bbox": [
+              0,
+              0,
+              360,
+              20
+            ],
+            "raw_quote": "ME6211C33M5G-N: MAX temp_rise_c = 12 C; conditions: {\"iout_a\": [0, 0.2], \"temp_c\": [-40, 85], \"vin_v\": [4, 5.5]}",
+            "footnotes": [],
+            "extractor": "synthetic-fixture",
+            "crosscheck": "specified test vector"
+          }
+        }
+      ]
+    },
+    {
+      "bundle_id": "SYN-SILICON",
+      "mpn": "SYN-SILICON",
+      "parameters": [
+        {
+          "evidence_id": "vf_max_v",
+          "mpn": "SYN-SILICON",
+          "parameter": "vf_max_v",
+          "qualifier": "MAX",
+          "value": 0.6,
+          "unit": "V",
+          "guarantee_class": "GUARANTEED",
+          "conditions": {
+            "temp_c": [
+              -40,
+              85
+            ],
+            "vin_v": [
+              4,
+              5.5
+            ],
+            "iout_a": [
+              0,
+              0.2
+            ]
+          },
+          "provenance": {
+            "doc_sha256": "48a82ba94d286e98d6fe6dd3867b532bd275bbddb9a6b7ea9745661be3146fe8",
+            "revision": "synthetic-r1",
+            "page": 1,
+            "table_id": "Qualification limits",
+            "column_path": [
+              "vf_max_v",
+              "MAX"
+            ],
+            "bbox": [
+              0,
+              0,
+              360,
+              20
+            ],
+            "raw_quote": "SYN-SILICON: MAX vf_max_v = 0.6 V; conditions: {\"iout_a\": [0, 0.2], \"temp_c\": [-40, 85], \"vin_v\": [4, 5.5]}",
+            "footnotes": [],
+            "extractor": "synthetic-fixture",
+            "crosscheck": "specified test vector"
+          }
+        }
+      ]
+    },
+    {
+      "bundle_id": "SYN-SCHOTTKY",
+      "mpn": "SYN-SCHOTTKY",
+      "parameters": [
+        {
+          "evidence_id": "vf_max_v",
+          "mpn": "SYN-SCHOTTKY",
+          "parameter": "vf_max_v",
+          "qualifier": "MAX",
+          "value": 0.25,
+          "unit": "V",
+          "guarantee_class": "GUARANTEED",
+          "conditions": {
+            "temp_c": [
+              -40,
+              85
+            ],
+            "vin_v": [
+              4,
+              5.5
+            ],
+            "iout_a": [
+              0,
+              0.2
+            ]
+          },
+          "provenance": {
+            "doc_sha256": "ec8fea896f5d7b740f51da711ccf6ea7ac3a90d14ccbbb96180a0238ca09ef4c",
+            "revision": "synthetic-r1",
+            "page": 1,
+            "table_id": "Qualification limits",
+            "column_path": [
+              "vf_max_v",
+              "MAX"
+            ],
+            "bbox": [
+              0,
+              0,
+              360,
+              20
+            ],
+            "raw_quote": "SYN-SCHOTTKY: MAX vf_max_v = 0.25 V; conditions: {\"iout_a\": [0, 0.2], \"temp_c\": [-40, 85], \"vin_v\": [4, 5.5]}",
+            "footnotes": [],
+            "extractor": "synthetic-fixture",
+            "crosscheck": "specified test vector"
+          }
+        }
+      ]
+    }
+  ],
+  "exported_snapshot": {
+    "project_id": "ext-08",
+    "exporter": "synthetic cold-reopen",
+    "reopen_count": 1,
+    "bom": [
+      {
+        "refdes": "U1",
+        "mpn": "ME6211C33M5G-N",
+        "package": "SOT-23-5",
+        "footprint": "SOT-23-5"
+      },
+      {
+        "refdes": "D1",
+        "mpn": "SYN-SILICON"
+      }
+    ],
+    "netlist": [
+      {
+        "refdes": "U1",
+        "pad_number": "1",
+        "net": "VIN"
+      },
+      {
+        "refdes": "U1",
+        "pad_number": "2",
+        "net": "GND"
+      },
+      {
+        "refdes": "U1",
+        "pad_number": "3",
+        "net": "VIN"
+      },
+      {
+        "refdes": "U1",
+        "pad_number": "4",
+        "net": "NC"
+      },
+      {
+        "refdes": "U1",
+        "pad_number": "5",
+        "net": "3V3"
+      },
+      {
+        "refdes": "D1",
+        "pad_number": "1",
+        "net": "VBUS"
+      },
+      {
+        "refdes": "D1",
+        "pad_number": "2",
+        "net": "VIN"
+      }
+    ],
+    "board_digest": "0b6674b6c61978d0ad2aa7b17e8ef0981f9ebdf0d85ca8aff5e3aef229671dd4"
+  }
+}

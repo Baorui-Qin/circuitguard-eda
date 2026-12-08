@@ -11,11 +11,11 @@ import tempfile
 from circuitguard.contracts import (
     CheckRecord, EvidenceBundle, OperatingConditions, Qualifier, VerdictStatus,
 )
-from circuitguard.ir import CircuitIR, ComponentIR, NeedEvidence, PowerRailSpec
+from circuitguard.ir import CircuitIR, ComponentIR, NeedEvidence, PinDirection, PowerRailSpec
 
 from .evidence_gate import ClaimSpec, EvidenceResult, admitted, evaluate_claim
 from .geometry import is_ground
-from .topology import Pad, connections, named_pads
+from .topology import Pad, _STANDARD_RAILS, _inductors, _open, _regulates, connections, named_pads
 
 
 @dataclass
@@ -29,19 +29,28 @@ class PowerOracleResult:
     junction_temp_est_c: float | None = None
     vout_min_v: float | None = None
     vout_max_v: float | None = None
+    power_dissipation_w: float | None = None
+    thermal_margin_c: float | None = None
 
 
-def _regulates(c: ComponentIR, pads: dict[Pad, str], rail: str, ir: CircuitIR) -> bool:
-    names = named_pads(c)
-    if "GND" not in names or not {"IN", "VIN"} & names.keys():
+def _series_input_diode(diode: ComponentIR, ir: CircuitIR, pads: dict[Pad, str],
+                        vin_nets: set[str], output: str) -> bool:
+    ends = {pad: n for (ref, pad), n in pads.items() if ref == diode.refdes}
+    nets = set(ends.values())
+    if (len(diode.pins) > 2 or len(ends) != 2 or len(nets) != 2 or len(nets & vin_nets) != 1
+            or output in nets or any(is_ground(n) or _open(n) for n in nets)):
         return False
-    if any(pads.get((c.refdes, names[p])) == rail for p in ("VOUT", "OUT") if p in names):
-        return True
-    sw = pads.get((c.refdes, names.get("SW", "")))
-    return sw is not None and any(
-        {n for (r, _), n in pads.items() if r == ref} == {sw, rail} and sw != rail
-        for ref in ir.components if ref.upper().startswith("L")
-    )
+    upstream, = nets - vin_nets
+    polarity = [ends.get(pad) == upstream if name in {"A", "ANODE"} else ends.get(pad) in vin_nets
+                for name, pad in named_pads(diode).items() if name in {"A", "ANODE", "K", "C", "CATHODE"}]
+    if polarity:
+        return all(polarity)
+    # Numbered-only diode pads need an identifiable upstream supply, not just any signal.
+    return (upstream.upper() in _STANDARD_RAILS or upstream.upper().startswith(("VIN", "VBUS", "VBAT"))
+            or (upstream in ir.nets and ir.nets[upstream].net_class.upper() == "POWER")
+            or any(r.rail_name == upstream for r in ir.power_rails)
+            or any(p.direction is PinDirection.POWER_OUT and pads.get((c.refdes, p.pin_number)) == upstream
+                   for c in ir.components.values() for p in c.pins.values()))
 
 
 def _spice_step(executable: str, load: float, delay: float, cap: float, esr: float) -> float:
@@ -108,6 +117,26 @@ def _verify_rail(ir: CircuitIR, rail: PowerRailSpec, bundles: dict[str, Evidence
             return (max(values) if q is Qualifier.MAX else min(values)) if values else None
 
         hi, lo = Qualifier.MAX, Qualifier.MIN
+        names = named_pads(reg)
+        vin_nets = {net for name, pad in names.items() if name in {"VIN", "IN"}
+                    and (net := pads.get((reg.refdes, pad)))}
+        diode_drops = []
+        for diode in ir.components.values():
+            if not diode.refdes.upper().startswith("D") or diode.mpn not in bundles:
+                continue
+            if not _series_input_diode(diode, ir, pads, vin_nets, rail.rail_name):
+                continue
+            parameters = {ev.parameter for ev in bundles[diode.mpn].parameters}
+            for vf_param in ("vf_max_v", "vf_v"):
+                if vf_param in parameters:
+                    vf = bound(vf_param, "V", hi, source=diode)
+                    if vf is not None:
+                        diode_drops.append(vf)
+                    break
+        if diode_drops:
+            headroom -= max(diode_drops)
+            if headroom < 0:
+                errors.append(f"{reg.refdes}: negative dropout headroom after series diode ({headroom:g} V)")
         dropout = bound("dropout_mv", "mV", hi, headroom * 1000)
         current = bound("iout_max_a", "A", lo, rail.iout_max_a)
         if dropout is not None:
@@ -125,16 +154,32 @@ def _verify_rail(ir: CircuitIR, rail: PowerRailSpec, bundles: dict[str, Evidence
         if (result.vout_min_v is not None and result.vout_max_v is not None and
                 result.vout_min_v > result.vout_max_v):
             errors.append(f"{reg.refdes}: contradictory minimum and maximum output voltage")
-        # No package thermal limit is specified by PowerRailSpec. Report the
-        # worst-case temperature; do not invent a junction-temperature rating.
-        if "temp_rise_c" not in params and "theta_ja_c_per_w" in params and "SW" not in named_pads(reg):
+        pd_w = None
+        if "SW" not in names:
+            ignd = bound("ignd_max_a", "A", hi) if "ignd_max_a" in params else 0.0
+            if result.vout_min_v is not None:
+                pd_w = ((rail.vin_max_v - result.vout_min_v) * rail.iout_max_a
+                        + rail.vin_max_v * (ignd or 0.0))
+                result.power_dissipation_w = pd_w
+        if ("SW" not in names and "temp_rise_c" not in params
+                and ("theta_ja_c_per_w" in params or rail.require_thermal_budget)):
             theta = bound("theta_ja_c_per_w", "C/W", hi)
-            rise = (theta * (rail.vin_max_v - result.vout_min_v) * rail.iout_max_a
-                    if theta is not None and result.vout_min_v is not None else None)
+            rise = theta * pd_w if theta is not None and pd_w is not None else None
         else:
             rise = bound("temp_rise_c", "C", hi)
         if rise is not None:
             result.junction_temp_est_c = rail.temp_max_c + rise
+        if "tj_max_c" in params or rail.require_thermal_budget:
+            tj_max = bound("tj_max_c", "C", lo)
+            if tj_max is not None and result.junction_temp_est_c is not None:
+                result.thermal_margin_c = tj_max - result.junction_temp_est_c
+                if result.thermal_margin_c < 0:
+                    errors.append(f"{reg.refdes}: junction temperature {result.junction_temp_est_c:g} C "
+                                  f"exceeds tj_max_c {tj_max:g} C")
+        if "pd_max_w" in params and pd_w is not None:
+            pd_limit = bound("pd_max_w", "W", hi)
+            if pd_limit is not None and pd_w > pd_limit:
+                errors.append(f"{reg.refdes}: dissipation {pd_w:g} W exceeds pd_max_w {pd_limit:g} W")
         caps = [c for c in ir.components.values() if c.refdes.upper().startswith("C") and
                 rail.rail_name in (ends := [n for (r, _), n in pads.items() if r == c.refdes])
                 and len(ends) == 2 and any(is_ground(n) for n in ends)]
@@ -149,8 +194,15 @@ def _verify_rail(ir: CircuitIR, rail: PowerRailSpec, bundles: dict[str, Evidence
             esr = bound("esr_ohm", "ohm", hi, source=caps[0], conditions=cap_cond)
             if (cap is not None and cap <= 0) or (esr is not None and esr < 0):
                 errors.append(f"{rail.rail_name}: invalid capacitance/ESR model")
-        switching_step = use_step and "SW" in named_pads(reg)
-        delta_i = bound("inductor_ripple_a", "A", hi) if use_ripple or switching_step else None
+        switching_step = use_step and "SW" in names
+        inductors = _inductors(ir, pads, pads.get((reg.refdes, names.get("SW", ""))), rail.rail_name)
+        rated = [c for c in inductors if c.mpn in bundles
+                 and any(e.parameter == "isat_a" for e in bundles[c.mpn].parameters)]
+        need_delta = use_ripple or switching_step or (rated and "inductor_ripple_a" in params)
+        delta_i = bound("inductor_ripple_a", "A", hi) if need_delta else None
+        if delta_i is not None or rail.iout_max_a:
+            for inductor in rated:
+                bound("isat_a", "A", lo, rail.iout_max_a + (delta_i or 0.0) / 2, source=inductor)
         if use_ripple:
             if delta_i is not None and cap and cap > 0 and esr is not None and rail.freq_hz:
                 result.ripple_mv = 1000 * delta_i * (esr + 1e6 / (8 * rail.freq_hz * cap))

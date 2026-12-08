@@ -95,6 +95,7 @@ class PowerRailSpec(_Model):
     freq_hz: float | None = None
     ripple_max_mv: float = 50.0
     transient_overshoot_max_mv: float = 150.0
+    require_thermal_budget: bool = field(default=False, metadata={"omit_default": True})
 
     def __post_init__(self):
         super().__post_init__()

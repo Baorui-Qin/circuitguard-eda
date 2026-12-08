@@ -1,0 +1,107 @@
+{
+  "baseline_ir": {
+    "project_id": "ext-04",
+    "board_name": "ext-04",
+    "components": {
+      "U1": {
+        "refdes": "U1",
+        "mpn": "SYN-I2C-SENSOR",
+        "pins": {
+          "1": {
+            "pin_number": "1",
+            "pin_name": "SDA",
+            "net": "SDA",
+            "voltage_max_v": 3.6
+          },
+          "2": {
+            "pin_number": "2",
+            "pin_name": "VDD",
+            "net": "VCC_3V3"
+          },
+          "3": {
+            "pin_number": "3",
+            "pin_name": "GND",
+            "net": "GND"
+          }
+        }
+      }
+    }
+  },
+  "patch": {
+    "patch_id": "eco-ext-04",
+    "project_id": "ext-04",
+    "baseline_digest": "6dfcd89f014e1a1746043789a42990f2acd995a9f811309a39032491988de84a",
+    "operations": [
+      {
+        "op_type": "add_module_interface",
+        "module_id": "ext-04",
+        "interface_type": "qualification coupon",
+        "new_components": [
+          {
+            "refdes": "R1",
+            "mpn": "SYN-PULLUP",
+            "pins": {
+              "1": {
+                "pin_number": "1",
+                "pin_name": "1",
+                "net": "SDA"
+              },
+              "2": {
+                "pin_number": "2",
+                "pin_name": "2",
+                "net": "VCC_5V"
+              }
+            },
+            "value": "4.7k"
+          }
+        ]
+      }
+    ]
+  },
+  "claims": [],
+  "evidence_bundles": [],
+  "exported_snapshot": {
+    "project_id": "ext-04",
+    "exporter": "synthetic cold-reopen",
+    "reopen_count": 1,
+    "bom": [
+      {
+        "refdes": "U1",
+        "mpn": "SYN-I2C-SENSOR"
+      },
+      {
+        "refdes": "R1",
+        "mpn": "SYN-PULLUP",
+        "value": "4.7k"
+      }
+    ],
+    "netlist": [
+      {
+        "refdes": "U1",
+        "pad_number": "1",
+        "net": "SDA"
+      },
+      {
+        "refdes": "U1",
+        "pad_number": "2",
+        "net": "VCC_3V3"
+      },
+      {
+        "refdes": "U1",
+        "pad_number": "3",
+        "net": "GND"
+      },
+      {
+        "refdes": "R1",
+        "pad_number": "1",
+        "net": "SDA"
+      },
+      {
+        "refdes": "R1",
+        "pad_number": "2",
+        "net": "VCC_5V"
+      }
+    ],
+    "board_digest": "3a891e40d8114622a3d4d3c251b2b41020b0d3d00b1aaa1c192504994b03bf21"
+  }
+}

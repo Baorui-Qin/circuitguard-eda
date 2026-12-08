@@ -1,0 +1,290 @@
+{
+  "baseline_ir": {
+    "project_id": "ext-07",
+    "board_name": "ext-07",
+    "components": {
+      "U1": {
+        "refdes": "U1",
+        "mpn": "ME6211C33M5G-N",
+        "pins": {
+          "1": {
+            "pin_number": "1",
+            "pin_name": "VIN",
+            "net": "VIN"
+          },
+          "2": {
+            "pin_number": "2",
+            "pin_name": "GND",
+            "net": "GND"
+          },
+          "3": {
+            "pin_number": "3",
+            "pin_name": "EN",
+            "net": "VIN"
+          },
+          "4": {
+            "pin_number": "4",
+            "pin_name": "NC",
+            "net": "NC"
+          },
+          "5": {
+            "pin_number": "5",
+            "pin_name": "VOUT",
+            "net": "3V3"
+          }
+        },
+        "package": "SOT-23-5",
+        "footprint": "SOT-23-5"
+      }
+    }
+  },
+  "patch": {
+    "patch_id": "eco-ext-07",
+    "project_id": "ext-07",
+    "baseline_digest": "55c4990f04d7cc228ac2133ecc03b2087c601f028b748de38e9c7b26c80aaa6d",
+    "operations": [
+      {
+        "op_type": "add_module_interface",
+        "module_id": "ext-07",
+        "interface_type": "qualification coupon",
+        "new_components": [
+          {
+            "refdes": "C1",
+            "mpn": "SYN-MLCC-A",
+            "pins": {
+              "1": {
+                "pin_number": "1",
+                "pin_name": "1",
+                "net": "3V3"
+              },
+              "2": {
+                "pin_number": "2",
+                "pin_name": "2",
+                "net": "GND"
+              }
+            }
+          }
+        ]
+      },
+      {
+        "op_type": "update_passive",
+        "refdes": "C1",
+        "new_value": "10uF",
+        "dc_bias_v": 3.3
+      }
+    ]
+  },
+  "claims": [
+    {
+      "claim_id": "regulator-min-output-capacitance",
+      "mpn": "SYN-MLCC-A",
+      "parameter": "eff_capacitance_uf",
+      "required_qualifier": "MIN",
+      "limit_value": 4.7,
+      "comparator": ">=",
+      "unit": "uF",
+      "required_conditions": {
+        "dc_bias_v": 3.3
+      },
+      "target_refdes": "C1"
+    }
+  ],
+  "evidence_bundles": [
+    {
+      "bundle_id": "SYN-MLCC-A",
+      "mpn": "SYN-MLCC-A",
+      "parameters": [
+        {
+          "evidence_id": "eff_capacitance_uf",
+          "mpn": "SYN-MLCC-A",
+          "parameter": "eff_capacitance_uf",
+          "qualifier": "MIN",
+          "value": 2,
+          "unit": "uF",
+          "guarantee_class": "GUARANTEED",
+          "conditions": {
+            "dc_bias_v": 3.3
+          },
+          "provenance": {
+            "doc_sha256": "1a9c15150a65d297d269d5a46bd3d3b3fa02adbf04b6e849d594376b257473c9",
+            "revision": "synthetic-r1",
+            "page": 1,
+            "table_id": "Qualification limits",
+            "column_path": [
+              "eff_capacitance_uf",
+              "MIN"
+            ],
+            "bbox": [
+              0,
+              0,
+              360,
+              20
+            ],
+            "raw_quote": "SYN-MLCC-A: MIN eff_capacitance_uf = 2 uF; conditions: {\"dc_bias_v\": 3.3}",
+            "footnotes": [],
+            "extractor": "synthetic-fixture",
+            "crosscheck": "specified test vector"
+          }
+        },
+        {
+          "evidence_id": "voltage_rating_v",
+          "mpn": "SYN-MLCC-A",
+          "parameter": "voltage_rating_v",
+          "qualifier": "MIN",
+          "value": 10,
+          "unit": "V",
+          "guarantee_class": "GUARANTEED",
+          "conditions": {
+            "dc_bias_v": 3.3
+          },
+          "provenance": {
+            "doc_sha256": "1a476b74a571dea1f6e15b7e142d06e4a4c0a73043647234193ce3ed822e10a7",
+            "revision": "synthetic-r1",
+            "page": 1,
+            "table_id": "Qualification limits",
+            "column_path": [
+              "voltage_rating_v",
+              "MIN"
+            ],
+            "bbox": [
+              0,
+              0,
+              360,
+              20
+            ],
+            "raw_quote": "SYN-MLCC-A: MIN voltage_rating_v = 10 V; conditions: {\"dc_bias_v\": 3.3}",
+            "footnotes": [],
+            "extractor": "synthetic-fixture",
+            "crosscheck": "specified test vector"
+          }
+        }
+      ]
+    },
+    {
+      "bundle_id": "SYN-MLCC-B",
+      "mpn": "SYN-MLCC-B",
+      "parameters": [
+        {
+          "evidence_id": "eff_capacitance_uf",
+          "mpn": "SYN-MLCC-B",
+          "parameter": "eff_capacitance_uf",
+          "qualifier": "MIN",
+          "value": 6,
+          "unit": "uF",
+          "guarantee_class": "GUARANTEED",
+          "conditions": {
+            "dc_bias_v": 3.3
+          },
+          "provenance": {
+            "doc_sha256": "aa856a0dfaedf1e89dd6f3d6d4959f17782b110444099d3fa791b51788d74578",
+            "revision": "synthetic-r1",
+            "page": 1,
+            "table_id": "Qualification limits",
+            "column_path": [
+              "eff_capacitance_uf",
+              "MIN"
+            ],
+            "bbox": [
+              0,
+              0,
+              360,
+              20
+            ],
+            "raw_quote": "SYN-MLCC-B: MIN eff_capacitance_uf = 6 uF; conditions: {\"dc_bias_v\": 3.3}",
+            "footnotes": [],
+            "extractor": "synthetic-fixture",
+            "crosscheck": "specified test vector"
+          }
+        },
+        {
+          "evidence_id": "voltage_rating_v",
+          "mpn": "SYN-MLCC-B",
+          "parameter": "voltage_rating_v",
+          "qualifier": "MIN",
+          "value": 10,
+          "unit": "V",
+          "guarantee_class": "GUARANTEED",
+          "conditions": {
+            "dc_bias_v": 3.3
+          },
+          "provenance": {
+            "doc_sha256": "ec1f644fac6b5c9b288f6aa980b1591e5484720296596ea39d02771c49b2a3ad",
+            "revision": "synthetic-r1",
+            "page": 1,
+            "table_id": "Qualification limits",
+            "column_path": [
+              "voltage_rating_v",
+              "MIN"
+            ],
+            "bbox": [
+              0,
+              0,
+              360,
+              20
+            ],
+            "raw_quote": "SYN-MLCC-B: MIN voltage_rating_v = 10 V; conditions: {\"dc_bias_v\": 3.3}",
+            "footnotes": [],
+            "extractor": "synthetic-fixture",
+            "crosscheck": "specified test vector"
+          }
+        }
+      ]
+    }
+  ],
+  "exported_snapshot": {
+    "project_id": "ext-07",
+    "exporter": "synthetic cold-reopen",
+    "reopen_count": 1,
+    "bom": [
+      {
+        "refdes": "U1",
+        "mpn": "ME6211C33M5G-N",
+        "package": "SOT-23-5",
+        "footprint": "SOT-23-5"
+      },
+      {
+        "refdes": "C1",
+        "mpn": "SYN-MLCC-A",
+        "value": "10uF"
+      }
+    ],
+    "netlist": [
+      {
+        "refdes": "U1",
+        "pad_number": "1",
+        "net": "VIN"
+      },
+      {
+        "refdes": "U1",
+        "pad_number": "2",
+        "net": "GND"
+      },
+      {
+        "refdes": "U1",
+        "pad_number": "3",
+        "net": "VIN"
+      },
+      {
+        "refdes": "U1",
+        "pad_number": "4",
+        "net": "NC"
+      },
+      {
+        "refdes": "U1",
+        "pad_number": "5",
+        "net": "3V3"
+      },
+      {
+        "refdes": "C1",
+        "pad_number": "1",
+        "net": "3V3"
+      },
+      {
+        "refdes": "C1",
+        "pad_number": "2",
+        "net": "GND"
+      }
+    ],
+    "board_digest": "d3b1db1c859676eafbf7853ab8da9163390568c363615385688329da8e8b7beb"
+  }
+}

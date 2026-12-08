@@ -1,0 +1,73 @@
+{
+  "baseline_ir": {
+    "project_id": "ext-10",
+    "board_name": "ext-10",
+    "components": {}
+  },
+  "patch": {
+    "patch_id": "eco-ext-10",
+    "project_id": "ext-10",
+    "baseline_digest": "893d640a673bb81e3b0c959ffa5b04c33300baa7d9740e26fcf1a05e9ecc8c6f",
+    "operations": [
+      {
+        "op_type": "add_module_interface",
+        "module_id": "ext-10",
+        "interface_type": "qualification coupon",
+        "new_components": [
+          {
+            "refdes": "U1",
+            "mpn": "SYN-QFN",
+            "pins": {
+              "1": {
+                "pin_number": "1",
+                "pin_name": "VDD",
+                "net": "VCC_3V3"
+              },
+              "2": {
+                "pin_number": "2",
+                "pin_name": "GND",
+                "net": "GND"
+              },
+              "3": {
+                "pin_number": "3",
+                "pin_name": "EPAD",
+                "net": "GND"
+              }
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "claims": [],
+  "evidence_bundles": [],
+  "exported_snapshot": {
+    "project_id": "ext-10",
+    "exporter": "synthetic cold-reopen",
+    "reopen_count": 1,
+    "bom": [
+      {
+        "refdes": "U1",
+        "mpn": "SYN-QFN"
+      }
+    ],
+    "netlist": [
+      {
+        "refdes": "U1",
+        "pad_number": "1",
+        "net": "VCC_3V3"
+      },
+      {
+        "refdes": "U1",
+        "pad_number": "2",
+        "net": "GND"
+      },
+      {
+        "refdes": "U1",
+        "pad_number": "3",
+        "net": "GND"
+      }
+    ],
+    "board_digest": "d76ccb339dedce1fc26d3fec0c2430af9911d52cd38f74ddd845d2569a402c0d"
+  }
+}

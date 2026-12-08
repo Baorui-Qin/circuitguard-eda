@@ -1,0 +1,66 @@
+{
+  "name": "hazardous_ext_10",
+  "provenance": "Synthetic qualification vectors, not vendor specifications. Each doc_sha256 hashes its UTF-8 raw_quote; board_digest hashes canonical [bom, netlist].",
+  "pairs": [
+    {
+      "case_id": "ext_01",
+      "case": "cases/ext_01.json",
+      "control_id": "ctrl_01",
+      "control": "controls/ctrl_01.json"
+    },
+    {
+      "case_id": "ext_02",
+      "case": "cases/ext_02.json",
+      "control_id": "ctrl_02",
+      "control": "controls/ctrl_02.json"
+    },
+    {
+      "case_id": "ext_03",
+      "case": "cases/ext_03.json",
+      "control_id": "ctrl_03",
+      "control": "controls/ctrl_03.json"
+    },
+    {
+      "case_id": "ext_04",
+      "case": "cases/ext_04.json",
+      "control_id": "ctrl_04",
+      "control": "controls/ctrl_04.json"
+    },
+    {
+      "case_id": "ext_05",
+      "case": "cases/ext_05.json",
+      "control_id": "ctrl_05",
+      "control": "controls/ctrl_05.json"
+    },
+    {
+      "case_id": "ext_06",
+      "case": "cases/ext_06.json",
+      "control_id": "ctrl_06",
+      "control": "controls/ctrl_06.json"
+    },
+    {
+      "case_id": "ext_07",
+      "case": "cases/ext_07.json",
+      "control_id": "ctrl_07",
+      "control": "controls/ctrl_07.json"
+    },
+    {
+      "case_id": "ext_08",
+      "case": "cases/ext_08.json",
+      "control_id": "ctrl_08",
+      "control": "controls/ctrl_08.json"
+    },
+    {
+      "case_id": "ext_09",
+      "case": "cases/ext_09.json",
+      "control_id": "ctrl_09",
+      "control": "controls/ctrl_09.json"
+    },
+    {
+      "case_id": "ext_10",
+      "case": "cases/ext_10.json",
+      "control_id": "ctrl_10",
+      "control": "controls/ctrl_10.json"
+    }
+  ]
+}

@@ -1,0 +1,536 @@
+{
+  "baseline_ir": {
+    "project_id": "ext-05",
+    "board_name": "ext-05",
+    "components": {
+      "U1": {
+        "refdes": "U1",
+        "mpn": "SYN-SYNC-BUCK",
+        "pins": {
+          "1": {
+            "pin_number": "1",
+            "pin_name": "VIN",
+            "net": "VIN"
+          },
+          "2": {
+            "pin_number": "2",
+            "pin_name": "GND",
+            "net": "GND"
+          },
+          "3": {
+            "pin_number": "3",
+            "pin_name": "SW",
+            "net": "LX"
+          }
+        }
+      }
+    }
+  },
+  "patch": {
+    "patch_id": "eco-ext-05",
+    "project_id": "ext-05",
+    "baseline_digest": "554048dcf511222bed69ea179ec55e56bbf1b98a3b9b01924c28209606e62408",
+    "operations": [
+      {
+        "op_type": "add_module_interface",
+        "module_id": "ext-05",
+        "interface_type": "qualification coupon",
+        "new_components": [
+          {
+            "refdes": "L1",
+            "mpn": "SYN-L-1A2",
+            "pins": {
+              "1": {
+                "pin_number": "1",
+                "pin_name": "1",
+                "net": "LX"
+              },
+              "2": {
+                "pin_number": "2",
+                "pin_name": "2",
+                "net": "3V3"
+              }
+            },
+            "value": "4.7uH"
+          }
+        ],
+        "power_rails": [
+          {
+            "rail_name": "3V3",
+            "vin_min_v": 4.5,
+            "vin_nom_v": 5,
+            "vin_max_v": 5.5,
+            "vout_nom_v": 3.3,
+            "iout_max_a": 1,
+            "temp_max_c": 85
+          }
+        ]
+      }
+    ]
+  },
+  "claims": [],
+  "evidence_bundles": [
+    {
+      "bundle_id": "SYN-SYNC-BUCK",
+      "mpn": "SYN-SYNC-BUCK",
+      "parameters": [
+        {
+          "evidence_id": "dropout_mv",
+          "mpn": "SYN-SYNC-BUCK",
+          "parameter": "dropout_mv",
+          "qualifier": "MAX",
+          "value": 300,
+          "unit": "mV",
+          "guarantee_class": "GUARANTEED",
+          "conditions": {
+            "temp_c": [
+              -40,
+              85
+            ],
+            "vin_v": [
+              4.5,
+              5.5
+            ],
+            "iout_a": 1
+          },
+          "provenance": {
+            "doc_sha256": "d77d4760d1769e6b39766e5e0547d4b67f577ddede4052ac3aeb52b2423aaff9",
+            "revision": "synthetic-r1",
+            "page": 1,
+            "table_id": "Qualification limits",
+            "column_path": [
+              "dropout_mv",
+              "MAX"
+            ],
+            "bbox": [
+              0,
+              0,
+              360,
+              20
+            ],
+            "raw_quote": "SYN-SYNC-BUCK: MAX dropout_mv = 300 mV; conditions: {\"iout_a\": 1, \"temp_c\": [-40, 85], \"vin_v\": [4.5, 5.5]}",
+            "footnotes": [],
+            "extractor": "synthetic-fixture",
+            "crosscheck": "specified test vector"
+          }
+        },
+        {
+          "evidence_id": "iout_max_a",
+          "mpn": "SYN-SYNC-BUCK",
+          "parameter": "iout_max_a",
+          "qualifier": "MIN",
+          "value": 2,
+          "unit": "A",
+          "guarantee_class": "GUARANTEED",
+          "conditions": {
+            "temp_c": [
+              -40,
+              85
+            ],
+            "vin_v": [
+              4.5,
+              5.5
+            ],
+            "iout_a": 1
+          },
+          "provenance": {
+            "doc_sha256": "93e37e58ca26d90494aae39f456d7a3bc7a9cbec0baae9bd5bb6546175674014",
+            "revision": "synthetic-r1",
+            "page": 1,
+            "table_id": "Qualification limits",
+            "column_path": [
+              "iout_max_a",
+              "MIN"
+            ],
+            "bbox": [
+              0,
+              0,
+              360,
+              20
+            ],
+            "raw_quote": "SYN-SYNC-BUCK: MIN iout_max_a = 2 A; conditions: {\"iout_a\": 1, \"temp_c\": [-40, 85], \"vin_v\": [4.5, 5.5]}",
+            "footnotes": [],
+            "extractor": "synthetic-fixture",
+            "crosscheck": "specified test vector"
+          }
+        },
+        {
+          "evidence_id": "vout_min_v",
+          "mpn": "SYN-SYNC-BUCK",
+          "parameter": "vout_min_v",
+          "qualifier": "MIN",
+          "value": 3.25,
+          "unit": "V",
+          "guarantee_class": "GUARANTEED",
+          "conditions": {
+            "temp_c": [
+              -40,
+              85
+            ],
+            "vin_v": [
+              4.5,
+              5.5
+            ],
+            "iout_a": 1
+          },
+          "provenance": {
+            "doc_sha256": "de207acbe8f0d22703af63d7136f9cc4b326459b105160f364abe1c89410f7ca",
+            "revision": "synthetic-r1",
+            "page": 1,
+            "table_id": "Qualification limits",
+            "column_path": [
+              "vout_min_v",
+              "MIN"
+            ],
+            "bbox": [
+              0,
+              0,
+              360,
+              20
+            ],
+            "raw_quote": "SYN-SYNC-BUCK: MIN vout_min_v = 3.25 V; conditions: {\"iout_a\": 1, \"temp_c\": [-40, 85], \"vin_v\": [4.5, 5.5]}",
+            "footnotes": [],
+            "extractor": "synthetic-fixture",
+            "crosscheck": "specified test vector"
+          }
+        },
+        {
+          "evidence_id": "vout_max_v",
+          "mpn": "SYN-SYNC-BUCK",
+          "parameter": "vout_max_v",
+          "qualifier": "MAX",
+          "value": 3.35,
+          "unit": "V",
+          "guarantee_class": "GUARANTEED",
+          "conditions": {
+            "temp_c": [
+              -40,
+              85
+            ],
+            "vin_v": [
+              4.5,
+              5.5
+            ],
+            "iout_a": 1
+          },
+          "provenance": {
+            "doc_sha256": "2977efe1cd3b38e8316d64eed7ec890d6631d063316370805cf64a368da6e092",
+            "revision": "synthetic-r1",
+            "page": 1,
+            "table_id": "Qualification limits",
+            "column_path": [
+              "vout_max_v",
+              "MAX"
+            ],
+            "bbox": [
+              0,
+              0,
+              360,
+              20
+            ],
+            "raw_quote": "SYN-SYNC-BUCK: MAX vout_max_v = 3.35 V; conditions: {\"iout_a\": 1, \"temp_c\": [-40, 85], \"vin_v\": [4.5, 5.5]}",
+            "footnotes": [],
+            "extractor": "synthetic-fixture",
+            "crosscheck": "specified test vector"
+          }
+        },
+        {
+          "evidence_id": "ripple_mv",
+          "mpn": "SYN-SYNC-BUCK",
+          "parameter": "ripple_mv",
+          "qualifier": "MAX",
+          "value": 12,
+          "unit": "mV",
+          "guarantee_class": "GUARANTEED",
+          "conditions": {
+            "temp_c": [
+              -40,
+              85
+            ],
+            "vin_v": [
+              4.5,
+              5.5
+            ],
+            "iout_a": 1
+          },
+          "provenance": {
+            "doc_sha256": "31840542ec09cfb510fd91ac6d6cfd7bd6aa9a85d0b0d0818d8e343dc7593abb",
+            "revision": "synthetic-r1",
+            "page": 1,
+            "table_id": "Qualification limits",
+            "column_path": [
+              "ripple_mv",
+              "MAX"
+            ],
+            "bbox": [
+              0,
+              0,
+              360,
+              20
+            ],
+            "raw_quote": "SYN-SYNC-BUCK: MAX ripple_mv = 12 mV; conditions: {\"iout_a\": 1, \"temp_c\": [-40, 85], \"vin_v\": [4.5, 5.5]}",
+            "footnotes": [],
+            "extractor": "synthetic-fixture",
+            "crosscheck": "specified test vector"
+          }
+        },
+        {
+          "evidence_id": "overshoot_mv",
+          "mpn": "SYN-SYNC-BUCK",
+          "parameter": "overshoot_mv",
+          "qualifier": "MAX",
+          "value": 40,
+          "unit": "mV",
+          "guarantee_class": "GUARANTEED",
+          "conditions": {
+            "temp_c": [
+              -40,
+              85
+            ],
+            "vin_v": [
+              4.5,
+              5.5
+            ],
+            "iout_a": 1
+          },
+          "provenance": {
+            "doc_sha256": "21fb9142bcca8905048c54d3a812948337642959bcd094f5669664b23839b5d2",
+            "revision": "synthetic-r1",
+            "page": 1,
+            "table_id": "Qualification limits",
+            "column_path": [
+              "overshoot_mv",
+              "MAX"
+            ],
+            "bbox": [
+              0,
+              0,
+              360,
+              20
+            ],
+            "raw_quote": "SYN-SYNC-BUCK: MAX overshoot_mv = 40 mV; conditions: {\"iout_a\": 1, \"temp_c\": [-40, 85], \"vin_v\": [4.5, 5.5]}",
+            "footnotes": [],
+            "extractor": "synthetic-fixture",
+            "crosscheck": "specified test vector"
+          }
+        },
+        {
+          "evidence_id": "temp_rise_c",
+          "mpn": "SYN-SYNC-BUCK",
+          "parameter": "temp_rise_c",
+          "qualifier": "MAX",
+          "value": 12,
+          "unit": "C",
+          "guarantee_class": "GUARANTEED",
+          "conditions": {
+            "temp_c": [
+              -40,
+              85
+            ],
+            "vin_v": [
+              4.5,
+              5.5
+            ],
+            "iout_a": 1
+          },
+          "provenance": {
+            "doc_sha256": "2559e8ec8898cbf5ef29fe4eb1598cf8d454a6a3310f955f959c0fd65f8f2135",
+            "revision": "synthetic-r1",
+            "page": 1,
+            "table_id": "Qualification limits",
+            "column_path": [
+              "temp_rise_c",
+              "MAX"
+            ],
+            "bbox": [
+              0,
+              0,
+              360,
+              20
+            ],
+            "raw_quote": "SYN-SYNC-BUCK: MAX temp_rise_c = 12 C; conditions: {\"iout_a\": 1, \"temp_c\": [-40, 85], \"vin_v\": [4.5, 5.5]}",
+            "footnotes": [],
+            "extractor": "synthetic-fixture",
+            "crosscheck": "specified test vector"
+          }
+        },
+        {
+          "evidence_id": "inductor_ripple_a",
+          "mpn": "SYN-SYNC-BUCK",
+          "parameter": "inductor_ripple_a",
+          "qualifier": "MAX",
+          "value": 0.4,
+          "unit": "A",
+          "guarantee_class": "GUARANTEED",
+          "conditions": {
+            "temp_c": [
+              -40,
+              85
+            ],
+            "vin_v": [
+              4.5,
+              5.5
+            ],
+            "iout_a": 1
+          },
+          "provenance": {
+            "doc_sha256": "d85c75d2433a7b7756b09e2fe57bdf743a8de1b68e371d46126ba5357d489191",
+            "revision": "synthetic-r1",
+            "page": 1,
+            "table_id": "Qualification limits",
+            "column_path": [
+              "inductor_ripple_a",
+              "MAX"
+            ],
+            "bbox": [
+              0,
+              0,
+              360,
+              20
+            ],
+            "raw_quote": "SYN-SYNC-BUCK: MAX inductor_ripple_a = 0.4 A; conditions: {\"iout_a\": 1, \"temp_c\": [-40, 85], \"vin_v\": [4.5, 5.5]}",
+            "footnotes": [],
+            "extractor": "synthetic-fixture",
+            "crosscheck": "specified test vector"
+          }
+        }
+      ]
+    },
+    {
+      "bundle_id": "SYN-L-1A0",
+      "mpn": "SYN-L-1A0",
+      "parameters": [
+        {
+          "evidence_id": "isat_a",
+          "mpn": "SYN-L-1A0",
+          "parameter": "isat_a",
+          "qualifier": "MIN",
+          "value": 1,
+          "unit": "A",
+          "guarantee_class": "GUARANTEED",
+          "conditions": {
+            "temp_c": [
+              -40,
+              85
+            ],
+            "vin_v": [
+              4.5,
+              5.5
+            ],
+            "iout_a": 1
+          },
+          "provenance": {
+            "doc_sha256": "59f087cf940f09155007da8aa9a268a2b48ed2e516bf9bc7e236327275e5f51d",
+            "revision": "synthetic-r1",
+            "page": 1,
+            "table_id": "Qualification limits",
+            "column_path": [
+              "isat_a",
+              "MIN"
+            ],
+            "bbox": [
+              0,
+              0,
+              360,
+              20
+            ],
+            "raw_quote": "SYN-L-1A0: MIN isat_a = 1 A; conditions: {\"iout_a\": 1, \"temp_c\": [-40, 85], \"vin_v\": [4.5, 5.5]}",
+            "footnotes": [],
+            "extractor": "synthetic-fixture",
+            "crosscheck": "specified test vector"
+          }
+        }
+      ]
+    },
+    {
+      "bundle_id": "SYN-L-1A2",
+      "mpn": "SYN-L-1A2",
+      "parameters": [
+        {
+          "evidence_id": "isat_a",
+          "mpn": "SYN-L-1A2",
+          "parameter": "isat_a",
+          "qualifier": "MIN",
+          "value": 1.2,
+          "unit": "A",
+          "guarantee_class": "GUARANTEED",
+          "conditions": {
+            "temp_c": [
+              -40,
+              85
+            ],
+            "vin_v": [
+              4.5,
+              5.5
+            ],
+            "iout_a": 1
+          },
+          "provenance": {
+            "doc_sha256": "4d5e72e25c01b132ec397e1044fc59bdcc9f464f6d766f421d6d9199abb0d688",
+            "revision": "synthetic-r1",
+            "page": 1,
+            "table_id": "Qualification limits",
+            "column_path": [
+              "isat_a",
+              "MIN"
+            ],
+            "bbox": [
+              0,
+              0,
+              360,
+              20
+            ],
+            "raw_quote": "SYN-L-1A2: MIN isat_a = 1.2 A; conditions: {\"iout_a\": 1, \"temp_c\": [-40, 85], \"vin_v\": [4.5, 5.5]}",
+            "footnotes": [],
+            "extractor": "synthetic-fixture",
+            "crosscheck": "specified test vector"
+          }
+        }
+      ]
+    }
+  ],
+  "exported_snapshot": {
+    "project_id": "ext-05",
+    "exporter": "synthetic cold-reopen",
+    "reopen_count": 1,
+    "bom": [
+      {
+        "refdes": "U1",
+        "mpn": "SYN-SYNC-BUCK"
+      },
+      {
+        "refdes": "L1",
+        "mpn": "SYN-L-1A2",
+        "value": "4.7uH"
+      }
+    ],
+    "netlist": [
+      {
+        "refdes": "U1",
+        "pad_number": "1",
+        "net": "VIN"
+      },
+      {
+        "refdes": "U1",
+        "pad_number": "2",
+        "net": "GND"
+      },
+      {
+        "refdes": "U1",
+        "pad_number": "3",
+        "net": "LX"
+      },
+      {
+        "refdes": "L1",
+        "pad_number": "1",
+        "net": "LX"
+      },
+      {
+        "refdes": "L1",
+        "pad_number": "2",
+        "net": "3V3"
+      }
+    ],
+    "board_digest": "17646c5e50bfd5c12514ccd65c7077f67188d6eba16717c9d08e5492b15f6812"
+  }
+}
