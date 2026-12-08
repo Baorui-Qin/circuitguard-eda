@@ -40,6 +40,7 @@ from circuitguard.design_modules import (
     DesignWhitelistError,
     SafetyConstraintError,
     build_power_spice_netlist,
+    compute_bom_cost_metrics,
     export_bundle,
     verify_live_eda_delivery,
     verify_power_rail,
@@ -69,6 +70,7 @@ from circuitguard.dfm import (
     DfmScanner,
     JsonBoardMutationExecutor,
     SafetyVeto,
+    compute_dfm_quality_metrics,
 )
 from circuitguard.dfm.scanner import (
     component_clearance_mm,
@@ -223,7 +225,7 @@ def test_synthesis_uses_verified_lcsc_catalog_entries():
         "D1": ("C2943878", "B5819W", "SOD-123", "EXTENDED"),
         "U3_MCU": ("C3001172", "CH32V203C8T6", "LQFP-48", "BASIC"),
         "U4_SENS": ("C77361", "SHT30-DIS-B", "DFN-8", "EXTENDED"),
-        "J_UART": ("C54620387", "HMT-2.54-1*4PM", "HDR-1x4-2.54mm", "BASIC"),
+        "J_UART": ("C2718488", "2.54-1*4P", "HDR-1x4-2.54mm", "BASIC"),
         "J_SWD": ("C54620387", "HMT-2.54-1*4PM", "HDR-1x4-2.54mm", "BASIC"),
     }
     for refdes, values in expected.items():
@@ -490,7 +492,7 @@ def test_export_bundle_accepts_exporter_returning_none(tmp_path):
     assert all(path.is_file() for path in paths.values())
 
 
-def _fake_live_exporter(mode="matching"):
+def _fake_live_exporter(mode="matching", pcb_metrics=None):
     def exporter(design, output_dir):
         output_dir = Path(output_dir)
         project = output_dir / "board.eprj3"
@@ -544,6 +546,8 @@ def _fake_live_exporter(mode="matching"):
             "exported_bom_rows": bom_rows,
             "exported_netlist_rows": netlist_rows,
         }
+        if pcb_metrics is not None:
+            report["pcb_metrics"] = pcb_metrics
         report_path = output_dir / "live_export_report.json"
         report_path.write_text(json.dumps(report, indent=2), encoding="utf-8")
         return {
@@ -554,6 +558,129 @@ def _fake_live_exporter(mode="matching"):
             "live_export_report": report_path,
         }
     return exporter
+
+
+def test_compute_bom_cost_metrics_tracks_basic_smd_and_extended_mpns():
+    design = BoardSynthesizer().synthesize(BoardDesignRequest(interfaces=["i2c", "uart"]))
+    metrics = compute_bom_cost_metrics(design.bom)
+    assert metrics == {
+        "total_basic_part_count": 22,
+        "total_part_count": 26,
+        "total_basic_part_ratio": round(22 / 26, 4),
+        "smd_basic_part_count": 20,
+        "smd_part_count": 24,
+        "smd_basic_part_ratio": round(20 / 24, 4),
+        "unique_extended_mpn_count": 4,
+        "estimated_smt_setup_fee_usd": 12.0,
+        "fee_model_version": "jlcpcb_ext_mpn_v1",
+    }
+
+
+def test_compute_bom_cost_metrics_respects_quantities_and_catalog_metadata():
+    bom = [
+        {"lcsc_part": "C54620387", "part_tier": "BASIC", "quantity": 2},
+        {"lcsc_part": "C2718488", "quantity": 3},
+        {"lcsc_part": "C165948", "quantity": 2},
+        {"lcsc_part": "C165948", "quantity": 1},
+        {"category": "header", "package": "HDR-1X4-SMD", "mpn": "SMD-HDR", "quantity": 2,
+         "part_tier": "BASIC"},
+        {"package": "HDR-TH-2.54MM", "mpn": "TH-HEADER", "part_tier": "BASIC"},
+        {"description": "2.54MM HEADER", "mpn": "TH-HEADER-2", "part_tier": "BASIC"},
+        {"package": "DIP-8", "mpn": "DIP-IC", "part_tier": "BASIC"},
+        {"description": "THROUGH HOLE", "mpn": "TH-PART", "part_tier": "BASIC"},
+        {"package": "SOT-23", "mpn": "SMD-IC", "part_tier": "BASIC"},
+        {"package": "0805", "mpn": "0805-PART", "part_tier": "BASIC"},
+        {"package": "HC-49S-SMD", "mpn": "CRYSTAL", "part_tier": "BASIC"},
+        {"package": "SOIC-8", "mpn": "SOIC-PART", "part_tier": "BASIC"},
+        {"package": "QFN-32", "mpn": "QFN-PART", "part_tier": "BASIC"},
+        {"package": "DFN-8", "mpn": "DFN-PART", "part_tier": "BASIC"},
+        {"package": "LQFP-48", "mpn": "LQFP-PART", "part_tier": "BASIC"},
+        {"package": "SOD-123", "mpn": "SOD-PART", "part_tier": "BASIC"},
+        {"lcsc_part": "C999001", "quantity": 2},
+        {"lcsc_part": "C999001", "quantity": 1},
+    ]
+    metrics = compute_bom_cost_metrics(bom)
+    assert metrics["total_part_count"] == 25
+    assert metrics["smd_part_count"] == 14
+    assert metrics["unique_extended_mpn_count"] == 2
+    assert metrics["estimated_smt_setup_fee_usd"] == 6.0
+    assert compute_bom_cost_metrics([]) == {
+        "total_basic_part_count": 0, "total_part_count": 0, "total_basic_part_ratio": 0.0,
+        "smd_basic_part_count": 0, "smd_part_count": 0, "smd_basic_part_ratio": 0.0,
+        "unique_extended_mpn_count": 0, "estimated_smt_setup_fee_usd": 0.0,
+        "fee_model_version": "jlcpcb_ext_mpn_v1",
+    }
+
+
+@pytest.mark.parametrize("raw_pcb", [
+    {"unrouted_net_count": 1, "total_track_length_mm": 100.0, "via_count": 2},
+    {"unrouted_net_count": 0, "total_track_length_mm": 0, "via_count": 2},
+    {"unrouted_net_count": 0, "total_track_length_mm": -1.0, "via_count": 2},
+])
+def test_live_eda_verification_rejects_invalid_pcb_metrics(tmp_path, raw_pcb):
+    design = BoardSynthesizer().synthesize(BoardDesignRequest(interfaces=["i2c", "uart"]))
+    paths = export_bundle(design, tmp_path, eda_exporter=_fake_live_exporter(pcb_metrics=raw_pcb))
+    result = verify_live_eda_delivery(design, paths["live_export_report"], output_dir=tmp_path)
+    assert result.passed is False and result.delivered is False
+    assert result.error_code == result.status == "PCB_METRICS_FAILED"
+    assert result.checks["pcb_metrics"] is False
+    assert any("pcb_metrics" in reason for reason in result.reasons)
+
+
+def test_live_eda_verification_requires_pcb_metrics_on_request(tmp_path):
+    design = BoardSynthesizer().synthesize(BoardDesignRequest(interfaces=["i2c", "uart"]))
+    paths = export_bundle(design, tmp_path, eda_exporter=_fake_live_exporter())
+    result = verify_live_eda_delivery(
+        design, paths["live_export_report"], output_dir=tmp_path, require_pcb_metrics=True,
+    )
+    assert result.passed is False and result.delivered is False
+    assert result.error_code == result.status == "PCB_METRICS_FAILED"
+    assert result.checks["pcb_metrics"] is False
+    assert result.pcb_metrics == {}
+
+
+def test_live_eda_verification_surfaces_valid_pcb_metrics_and_bom_telemetry(tmp_path):
+    design = BoardSynthesizer().synthesize(BoardDesignRequest(interfaces=["i2c", "uart"]))
+    raw_pcb = {
+        "metrics_schema_version": "1.0", "coord_unit_source": "board_mm",
+        "unrouted_net_count": 0, "total_track_length_mm": 123.5, "track_segment_count": 40,
+        "via_count": 3, "min_clearance_mm": None, "notes": ["autorouted"],
+    }
+    paths = export_bundle(design, tmp_path, eda_exporter=_fake_live_exporter(pcb_metrics=raw_pcb))
+    result = verify_live_eda_delivery(
+        design, paths["live_export_report"], output_dir=tmp_path, require_pcb_metrics=True,
+    )
+    assert result.passed is True and result.delivered is True
+    assert result.checks["pcb_metrics"] is True
+    assert result.pcb_metrics == raw_pcb
+    assert result.bom_metrics == compute_bom_cost_metrics(design.bom)
+    payload = result.to_dict()
+    assert payload["pcb_metrics"] == raw_pcb
+    assert payload["bom_metrics"] == result.bom_metrics
+
+
+@pytest.mark.parametrize("raw_pcb", [
+    [],
+    {"unrouted_net_count": False, "total_track_length_mm": 100.0, "via_count": 2},
+    {"unrouted_net_count": 0, "total_track_length_mm": float("nan"), "via_count": 2},
+    {"unrouted_net_count": 0, "total_track_length_mm": float("inf"), "via_count": 2},
+    {"unrouted_net_count": 0, "total_track_length_mm": 100.0, "via_count": -1},
+    {"unrouted_net_count": 0, "total_track_length_mm": 100.0, "via_count": True},
+    {"unrouted_net_count": 0, "total_track_length_mm": 100.0, "via_count": 2,
+     "track_segment_count": 0},
+    {"unrouted_net_count": 0, "total_track_length_mm": 100.0, "via_count": 2,
+     "min_clearance_mm": -0.1},
+    {"unrouted_net_count": 0, "total_track_length_mm": 100.0, "via_count": 2,
+     "min_clearance_mm": float("inf")},
+])
+def test_live_eda_verification_pcb_metric_type_and_range_validation(tmp_path, raw_pcb):
+    design = BoardSynthesizer().synthesize(BoardDesignRequest())
+    paths = export_bundle(design, tmp_path, eda_exporter=_fake_live_exporter())
+    report = json.loads(paths["live_export_report"].read_text(encoding="utf-8"))
+    report["pcb_metrics"] = raw_pcb
+    result = verify_live_eda_delivery(design, report, output_dir=tmp_path)
+    assert result.passed is False and result.delivered is False
+    assert result.error_code == "PCB_METRICS_FAILED"
 
 
 @pytest.mark.parametrize("encoding, delimiter", [
@@ -648,6 +775,7 @@ def test_live_eda_verification_rejects_empty_or_wrong_board(tmp_path, mode):
     assert result.error_code == result.status == "DESIGN_MISMATCH"
     assert result.checks == {
         "artifacts": True, "drc": True, "cold_reopen": True, "semantic": False,
+        "pcb_metrics": True,
     }
     assert any("BOM" in reason for reason in result.reasons)
     assert any("netlist" in reason for reason in result.reasons)
@@ -1039,7 +1167,7 @@ def _report_to_dict(report):
 
 
 def test_dfm_report_to_dict():
-    before = DfmMetrics(total_findings=1, error_count=1)
+    before = DfmMetrics(total_findings=1, error_count=1, dfm_score_0_100=0)
     after = DfmMetrics()
     action = DfmRepairAction("WIDEN_TRACE", "track", "T1", "Widen trace.", {"new_width_mil": 5.0})
     veto = SafetyVeto("MOVE_COMPONENT_CLEARANCE", "component", "U1", "component is locked")
@@ -1065,7 +1193,45 @@ def test_dfm_report_to_dict():
         "drc_clean_after": True,
         "repaired_board": board,
         "notes": ["Review before fabrication."],
+        "dfm_quality_metrics": {
+            "dfm_score_before": 0,
+            "dfm_score_after": 100,
+            "violation_reduction_pct": 100.0,
+            "smt_fee_reduction_usd": 0.0,
+            "worst_clearance_margin_mm": None,
+        },
     }
+
+
+def test_compute_dfm_quality_metrics_combines_scores_fees_and_clearance():
+    before = DfmMetrics(
+        error_count=4, estimated_feeder_fee_usd=12.0, dfm_score_0_100=25,
+    )
+    after = DfmMetrics(
+        estimated_feeder_fee_usd=3.0, dfm_score_0_100=100,
+        min_trace_spacing_mil=5.5, min_component_clearance_mm=0.22,
+        min_solder_mask_dam_mm=0.12, min_silkscreen_to_pad_mm=0.20,
+    )
+    metrics = compute_dfm_quality_metrics(before, after)
+    assert metrics == {
+        "dfm_score_before": 25,
+        "dfm_score_after": 100,
+        "violation_reduction_pct": 100.0,
+        "smt_fee_reduction_usd": 9.0,
+        "worst_clearance_margin_mm": round(min(0.5 * 0.0254, 0.07, 0.02, 0.05), 4),
+    }
+    assert metrics["worst_clearance_margin_mm"] == 0.0127
+
+
+def test_compute_dfm_quality_metrics_handles_zero_errors_and_missing_clearances():
+    metrics = compute_dfm_quality_metrics(DfmMetrics(), DfmMetrics())
+    assert metrics["violation_reduction_pct"] == 0.0
+    assert metrics["worst_clearance_margin_mm"] is None
+    partial = compute_dfm_quality_metrics(
+        DfmMetrics(error_count=3), DfmMetrics(error_count=1, min_component_clearance_mm=0.10),
+    )
+    assert partial["violation_reduction_pct"] == 66.67
+    assert partial["worst_clearance_margin_mm"] == -0.05
 
 
 def _netlist_signature(board):
@@ -1361,7 +1527,9 @@ def test_cli_design_exports_and_verifies_board(tmp_path, capsys):
     assert payload["power_rail_pass"] is True
     assert payload["power_rail"]["backend"] == "analytical"
     assert payload["oracle_status"] == "PASS"
-    assert {row["check_id"] for row in payload["topology_checks"]} == {"typec_cc", "regulator_ports"}
+    assert {"typec_cc", "regulator_ports"} <= {
+        row["check_id"] for row in payload["topology_checks"]
+    }
     assert payload["decoupling_constraints"]
     assert all(row["distance_mm"] <= 3.0 for row in payload["decoupling_constraints"])
     assert all(Path(path).is_file() for path in payload["exported_files"].values())
@@ -1579,11 +1747,19 @@ def test_case4_mcu_sensor_board_forward_design(tmp_path):
     assert result["decoupling_count"] > 0
     assert result["basic_parts_count"] > 0 and result["extended_parts_count"] > 0
     assert result["feeder_fee_usd"] > 0
+    request = json.loads((CASES / "case4_mcu_sensor_board_forward_design" / "design_request.json").read_text())
+    assert result["bom_metrics"] == compute_bom_cost_metrics(
+        BoardSynthesizer().synthesize(BoardDesignRequest(**request)).bom
+    )
+    for key, value in result["bom_metrics"].items():
+        assert result[key] == value
+    assert result["bom_metrics"]["total_part_count"] == 26
+    assert result["bom_metrics"]["smd_part_count"] == 24
+    assert "pcb_metrics" not in result
     out = Path(result["output_dir"])
     assert out == tmp_path / "out"
     assert all(Path(path).is_file() for path in result["exported_files"].values())
     ir = json.loads((out / "circuit_ir.json").read_text())
-    request = json.loads((CASES / "case4_mcu_sensor_board_forward_design" / "design_request.json").read_text())
     assert (request["board_width_mm"], request["board_height_mm"]) == (80.0, 60.0)
     assert ir["operating_envelope"]["mcu"] == request["mcu"]
     assert ir["operating_envelope"]["interfaces"] == ["i2c", "uart"]
@@ -1604,12 +1780,21 @@ def test_case4_live_eda_rejects_semantic_mismatch(tmp_path, mode):
 
 def test_case4_live_eda_accepts_matching_export(tmp_path):
     case = _load_case_module("case4_mcu_sensor_board_forward_design")
+    pcb_metrics = {
+        "metrics_schema_version": "1.0", "coord_unit_source": "board_mm",
+        "unrouted_net_count": 0, "total_track_length_mm": 150.0,
+        "track_segment_count": 50, "via_count": 4, "min_clearance_mm": None,
+    }
     result = case.run_case(
         tmp_path / "live", live_eda=True, cold_reopen_runs=2,
-        autoroute=False, eda_exporter=_fake_live_exporter(),
+        autoroute=False, eda_exporter=_fake_live_exporter(pcb_metrics=pcb_metrics),
     )
     assert result["status"] == "live_eda_delivered" and result["delivered"] is True
     assert result["live_eda_verification"]["passed"] is True
+    assert result["pcb_metrics"] == pcb_metrics
+    assert result["live_eda_verification"]["pcb_metrics"] == pcb_metrics
+    assert result["bom_metrics"] == result["live_eda_verification"]["bom_metrics"]
+    assert result["bom_metrics"]["unique_extended_mpn_count"] == 4
 
 
 def test_case5_dfm_and_basic_parts_autofix(tmp_path):
@@ -1621,10 +1806,17 @@ def test_case5_dfm_and_basic_parts_autofix(tmp_path):
     assert result["feeder_fee_saved_usd"] == 9.0
     assert result["applied_actions"] > 0
     assert result["locked_part_vetoed"] == "U_LOCK"
-    assert result["netlist_preserved"] is True and result["drc_clean_after"] is True
+    assert result["netlist_preserved"] is True
+    assert result["drc_clean_after"] is True
+    quality = result["dfm_quality_metrics"]
+    assert quality["dfm_score_before"] < quality["dfm_score_after"] == 100
+    assert quality["violation_reduction_pct"] == 100.0
+    assert quality["smt_fee_reduction_usd"] == 9.0
+    assert quality["worst_clearance_margin_mm"] > 0
     out = Path(result["output_dir"])
     assert out == tmp_path / "out"
     report = json.loads((out / "dfm_report.json").read_text())
+    assert report["dfm_quality_metrics"] == quality
     assert report["before_metrics"]["error_count"] == result["errors_before"]
     assert report["after_metrics"]["error_count"] == 0
     assert "| Errors |" in (out / "dfm_report.md").read_text()

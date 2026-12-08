@@ -12,6 +12,7 @@ from circuitguard.design_modules import (
     PARTS_BY_LCSC,
     BoardDesignRequest,
     BoardSynthesizer,
+    compute_bom_cost_metrics,
     export_bundle,
     verify_live_eda_delivery,
     verify_power_rail,
@@ -109,6 +110,7 @@ def run_case(
 ) -> dict:
     request = BoardDesignRequest(**json.loads((CASE_DIR / "design_request.json").read_text(encoding="utf-8")))
     design = BoardSynthesizer().synthesize(request)
+    bom_metrics = compute_bom_cost_metrics(design.bom)
     power = verify_power_rail(design)
     if not power.pass_criteria.get("passed"):
         raise RuntimeError(f"power rail failed: {power.pass_criteria}")
@@ -128,7 +130,9 @@ def run_case(
     verification = None
     if live_eda:
         report = json.loads(paths["live_export_report"].read_text(encoding="utf-8"))
-        verification = verify_live_eda_delivery(design, report, output_dir=out)
+        verification = verify_live_eda_delivery(
+            design, report, output_dir=out, require_pcb_metrics=(eda_exporter is None),
+        )
 
     ir = _to_circuit_ir(design)
     cc_status, _, cc_errors = check_typec_cc_invariants(ir)
@@ -178,9 +182,12 @@ def run_case(
         "decoupling_count": len(design.placement_contract.decoupling_constraints),
         "output_dir": str(out),
         "exported_files": {name: str(path) for name, path in paths.items()},
+        "bom_metrics": bom_metrics,
+        **bom_metrics,
     }
     if verification is not None:
         result["live_eda_verification"] = verification.to_dict()
+        result["pcb_metrics"] = verification.pcb_metrics
     return result
 
 

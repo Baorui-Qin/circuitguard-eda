@@ -98,6 +98,36 @@ class RepairExecutionResult:
         }
 
 
+def compute_dfm_quality_metrics(
+    before_metrics: DfmMetrics, after_metrics: DfmMetrics,
+) -> dict[str, Any]:
+    """Summarize DFM improvement and the worst remaining clearance margin."""
+
+    margins = []
+    if after_metrics.min_trace_spacing_mil is not None:
+        margins.append((after_metrics.min_trace_spacing_mil - 5.0) * 0.0254)
+    if after_metrics.min_component_clearance_mm is not None:
+        margins.append(after_metrics.min_component_clearance_mm - 0.15)
+    if after_metrics.min_solder_mask_dam_mm is not None:
+        margins.append(after_metrics.min_solder_mask_dam_mm - 0.10)
+    if after_metrics.min_silkscreen_to_pad_mm is not None:
+        margins.append(after_metrics.min_silkscreen_to_pad_mm - 0.15)
+    reduction = (
+        round((before_metrics.error_count - after_metrics.error_count)
+              / before_metrics.error_count * 100.0, 2)
+        if before_metrics.error_count > 0 else 0.0
+    )
+    return {
+        "dfm_score_before": before_metrics.dfm_score_0_100,
+        "dfm_score_after": after_metrics.dfm_score_0_100,
+        "violation_reduction_pct": reduction,
+        "smt_fee_reduction_usd": round(
+            before_metrics.estimated_feeder_fee_usd - after_metrics.estimated_feeder_fee_usd, 2,
+        ),
+        "worst_clearance_margin_mm": round(min(margins), 4) if margins else None,
+    }
+
+
 @dataclass
 class DfmReport:
     """Quantitative before/after result of a closed-loop DFM repair run."""
@@ -111,6 +141,13 @@ class DfmReport:
     drc_clean_after: bool
     repaired_board: dict[str, Any]
     notes: list[str] = field(default_factory=list)
+    dfm_quality_metrics: dict[str, Any] = field(default_factory=dict)
+
+    def __post_init__(self) -> None:
+        if not self.dfm_quality_metrics:
+            self.dfm_quality_metrics = compute_dfm_quality_metrics(
+                self.before_metrics, self.after_metrics,
+            )
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -123,6 +160,7 @@ class DfmReport:
             "drc_clean_after": self.drc_clean_after,
             "repaired_board": self.repaired_board,
             "notes": list(self.notes),
+            "dfm_quality_metrics": dict(self.dfm_quality_metrics),
         }
 
     def to_markdown(self) -> str:

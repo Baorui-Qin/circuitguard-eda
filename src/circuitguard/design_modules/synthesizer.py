@@ -84,6 +84,8 @@ class LiveEdaVerificationResult:
     checks: dict[str, bool]
     bom_summary: dict[str, Any]
     netlist_summary: dict[str, Any]
+    bom_metrics: dict[str, Any] = field(default_factory=dict)
+    pcb_metrics: dict[str, Any] = field(default_factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)
@@ -404,7 +406,7 @@ class BoardSynthesizer:
             self._connect_part("R_SDA", {"1": "VCC_3V3", "2": "I2C1_SDA"})
             self._connect_part("C_SENS", {"1": "VCC_3V3", "2": "GND"})
         if "uart" in req.interfaces:
-            self._add("J_UART", "header", req, lcsc="C54620387")
+            self._add("J_UART", "uart_iface", req, lcsc="C2718488")
             self._add("R_TX", "resistor", req, value="33")
             self._add("R_RX", "resistor", req, value="33")
             module.refdes.extend(["J_UART", "R_TX", "R_RX"])
@@ -752,11 +754,58 @@ def _normalized_net_pads(rows: object) -> dict[str, set[tuple[str, str]]]:
     return grouped
 
 
+def compute_bom_cost_metrics(bom: list[dict[str, Any]]) -> dict[str, Any]:
+    """Summarize Basic/SMD placement counts and Extended-part setup fees."""
+
+    total_basic = 0
+    total_count = 0
+    smd_basic = 0
+    smd_count = 0
+    extended_mpns: set[str] = set()
+    tht_categories = {"HEADER", "UART_IFACE"}
+    tht_indicators = ("HDR-TH", "2.54MM HEADER", "HDR-1X4", "DIP", "THROUGH")
+    for row in bom:
+        part = PARTS_BY_LCSC.get(str(row.get("lcsc_part", "")))
+        tier = str(row.get("part_tier") or (part.part_tier if part else "EXTENDED")).upper()
+        category = str(row.get("category") or (part.category if part else "")).upper()
+        package = str(row.get("package") or (part.package if part else "")).upper()
+        description = str(row.get("description", "")).upper()
+        mpn = str(row.get("mpn") or (part.mpn if part else "")).upper()
+        text = " ".join((package, description, mpn))
+        is_smd = category not in tht_categories and not (
+            "SMD" not in text and any(token in text for token in tht_indicators)
+        )
+        quantity = max(0, int(row.get("quantity", 1)))
+        total_count += quantity
+        is_basic = tier == "BASIC"
+        if is_basic:
+            total_basic += quantity
+        if is_smd:
+            smd_count += quantity
+            if is_basic:
+                smd_basic += quantity
+        if not is_basic:
+            extended_mpns.add(str(row.get("mpn") or row.get("lcsc_part")
+                                  or (part.mpn if part else "")))
+    return {
+        "total_basic_part_count": total_basic,
+        "total_part_count": total_count,
+        "total_basic_part_ratio": round(total_basic / total_count, 4) if total_count else 0.0,
+        "smd_basic_part_count": smd_basic,
+        "smd_part_count": smd_count,
+        "smd_basic_part_ratio": round(smd_basic / smd_count, 4) if smd_count else 0.0,
+        "unique_extended_mpn_count": len(extended_mpns),
+        "estimated_smt_setup_fee_usd": round(len(extended_mpns) * 3.0, 2),
+        "fee_model_version": "jlcpcb_ext_mpn_v1",
+    }
+
+
 def verify_live_eda_delivery(
     design: SynthesizedDesign,
     report: dict[str, Any] | str | Path,
     *,
     output_dir: Path | None = None,
+    require_pcb_metrics: bool = False,
 ) -> LiveEdaVerificationResult:
     """Verify physical artifacts, DRC/reopen evidence, and design semantics."""
 
@@ -878,20 +927,59 @@ def verify_live_eda_delivery(
         if other_pads:
             semantic_errors.append(f"locked net {net} is shorted to pins from another net")
 
+    raw_pcb = report_data.get("pcb_metrics")
+    pcb_metrics: dict[str, Any] = {}
+    pcb_errors: list[str] = []
+    if raw_pcb is not None or require_pcb_metrics:
+        if not isinstance(raw_pcb, dict):
+            pcb_errors.append("pcb_metrics must be a JSON object")
+        else:
+            pcb_metrics = dict(raw_pcb)
+            unrouted = raw_pcb.get("unrouted_net_count")
+            if isinstance(unrouted, bool) or not isinstance(unrouted, int) or unrouted != 0:
+                pcb_errors.append("pcb_metrics.unrouted_net_count must be integer 0")
+            track_length = raw_pcb.get("total_track_length_mm")
+            if (isinstance(track_length, bool) or not isinstance(track_length, (int, float))
+                    or not math.isfinite(track_length) or track_length <= 0):
+                pcb_errors.append("pcb_metrics.total_track_length_mm must be finite and > 0")
+            else:
+                pcb_metrics["total_track_length_mm"] = float(track_length)
+            via_count = raw_pcb.get("via_count")
+            if isinstance(via_count, bool) or not isinstance(via_count, int) or via_count < 0:
+                pcb_errors.append("pcb_metrics.via_count must be an integer >= 0")
+            if "track_segment_count" in raw_pcb:
+                segments = raw_pcb["track_segment_count"]
+                if isinstance(segments, bool) or not isinstance(segments, int) or segments < 1:
+                    pcb_errors.append("pcb_metrics.track_segment_count must be an integer >= 1")
+            else:
+                pcb_metrics["track_segment_count"] = None
+            clearance = raw_pcb.get("min_clearance_mm")
+            if clearance is not None:
+                if (isinstance(clearance, bool) or not isinstance(clearance, (int, float))
+                        or not math.isfinite(clearance) or clearance < 0):
+                    pcb_errors.append("pcb_metrics.min_clearance_mm must be finite and >= 0")
+                else:
+                    pcb_metrics["min_clearance_mm"] = float(clearance)
+            else:
+                pcb_metrics["min_clearance_mm"] = None
+
     checks = {
         "artifacts": not artifact_errors,
         "drc": not drc_errors,
         "cold_reopen": not reopen_errors,
         "semantic": not semantic_errors,
+        "pcb_metrics": not pcb_errors,
     }
     reasons.extend(artifact_errors)
     reasons.extend(drc_errors)
     reasons.extend(reopen_errors)
     reasons.extend(semantic_errors)
+    reasons.extend(pcb_errors)
     passed = all(checks.values())
     error_code = None
     for check, code in (("artifacts", "ARTIFACT_INVALID"), ("drc", "DRC_FAILED"),
-                        ("cold_reopen", "COLD_REOPEN_FAILED"), ("semantic", "DESIGN_MISMATCH")):
+                        ("cold_reopen", "COLD_REOPEN_FAILED"), ("semantic", "DESIGN_MISMATCH"),
+                        ("pcb_metrics", "PCB_METRICS_FAILED")):
         if not checks[check]:
             error_code = code
             break
@@ -913,4 +1001,6 @@ def verify_live_eda_delivery(
             "exported_nets": len(exported_nets),
             "matched_expected_nets": len(matched_nets),
         },
+        bom_metrics=compute_bom_cost_metrics(design.bom),
+        pcb_metrics=pcb_metrics,
     )

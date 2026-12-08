@@ -599,7 +599,123 @@ return (async () => {
   await eda.pcb_Document.save();
   const pcbDrc = await eda.pcb_Drc.check(true, false, false);
   const pcbDrcPassed = !hasErrors(pcbDrc);
-  const pcbDrcDetail = pcbDrcPassed ? null : await eda.pcb_Drc.checkDetailed();
+  let pcbDrcDetailed = null;
+  try {
+    pcbDrcDetailed = await eda.pcb_Drc.checkDetailed(true, false);
+  } catch (error) {
+    try {
+      pcbDrcDetailed = await eda.pcb_Drc.checkDetailed();
+    } catch (detailError) {
+      pcbDrcDetailed = null;
+    }
+  }
+  const pcbDrcDetail = pcbDrcPassed ? null : pcbDrcDetailed;
+
+  const isCopperLayer = layer => {
+    if (typeof layer === 'number') {
+      return layer === 1 || layer === 2 || (layer >= 15 && layer <= 44);
+    }
+    if (typeof layer !== 'string') return false;
+    const normalized = layer.trim().toUpperCase();
+    if (['TOP', 'TOPLAYER', 'BOTTOM', 'BOTTOMLAYER'].includes(normalized)) return true;
+    const inner = normalized.match(/^INNER_?(\d+)$/);
+    return inner ? Number(inner[1]) >= 1 && Number(inner[1]) <= 30 : false;
+  };
+  const state = (item, names) => {
+    for (const name of names) {
+      let value = item[name];
+      if (typeof value === 'function') {
+        try {
+          value = value.call(item);
+        } catch (error) {
+          continue;
+        }
+      }
+      if (value !== undefined && value !== null) return value;
+    }
+    return undefined;
+  };
+  const finiteNumber = value => {
+    if (value === undefined || value === null || value === '') return null;
+    const number = Number(value);
+    return Number.isFinite(number) ? number : null;
+  };
+  const copperNets = new Set();
+  const addCopperNet = (item, isCopper) => {
+    if (!isCopper) return;
+    const net = state(item, ['getState_Net', 'net']);
+    if (net !== undefined && net !== null && String(net).trim()) copperNets.add(String(net).trim());
+  };
+  const getAll = async api => {
+    if (!api || typeof api.getAll !== 'function') return null;
+    try {
+      const items = await api.getAll();
+      return Array.isArray(items) ? items : [];
+    } catch (error) {
+      return null;
+    }
+  };
+
+  const lines = await getAll(eda.pcb_PrimitiveLine);
+  const arcs = await getAll(eda.pcb_PrimitiveArc);
+  const vias = await getAll(eda.pcb_PrimitiveVia);
+  let lineLengthMil = 0;
+  let arcLengthMil = 0;
+  let lineCount = 0;
+  let arcCount = 0;
+  for (const line of lines || []) {
+    const isCopper = isCopperLayer(state(line, ['getState_Layer', 'layer']));
+    addCopperNet(line, isCopper);
+    if (!isCopper) continue;
+    lineCount += 1;
+    const sx = finiteNumber(state(line, ['getState_StartX', 'startX', 'x1']));
+    const sy = finiteNumber(state(line, ['getState_StartY', 'startY', 'y1']));
+    const ex = finiteNumber(state(line, ['getState_EndX', 'endX', 'x2']));
+    const ey = finiteNumber(state(line, ['getState_EndY', 'endY', 'y2']));
+    if (sx !== null && sy !== null && ex !== null && ey !== null) {
+      lineLengthMil += Math.hypot(ex - sx, ey - sy);
+    }
+  }
+  for (const arc of arcs || []) {
+    const isCopper = isCopperLayer(state(arc, ['getState_Layer', 'layer']));
+    addCopperNet(arc, isCopper);
+    if (!isCopper) continue;
+    arcCount += 1;
+    const radius = finiteNumber(state(arc, ['getState_Radius', 'radius']));
+    const deltaRad = finiteNumber(state(arc, ['getState_DeltaRad', 'deltaRad', 'delta_rad']));
+    if (radius !== null && deltaRad !== null) {
+      arcLengthMil += Math.abs(radius * deltaRad);
+      continue;
+    }
+    const sx = finiteNumber(state(arc, ['getState_StartX', 'startX', 'x1']));
+    const sy = finiteNumber(state(arc, ['getState_StartY', 'startY', 'y1']));
+    const ex = finiteNumber(state(arc, ['getState_EndX', 'endX', 'x2']));
+    const ey = finiteNumber(state(arc, ['getState_EndY', 'endY', 'y2']));
+    const arcAngle = finiteNumber(state(arc, ['getState_ArcAngle', 'arcAngle', 'arc_angle']));
+    if (sx === null || sy === null || ex === null || ey === null || arcAngle === null) continue;
+    const theta = Math.abs(arcAngle) * Math.PI / 180;
+    const chord = Math.hypot(ex - sx, ey - sy);
+    const denominator = 2 * Math.sin(theta / 2);
+    if (denominator === 0) continue;
+    const derivedRadius = chord / denominator;
+    const arcLength = derivedRadius * theta;
+    if (Number.isFinite(arcLength)) arcLengthMil += Math.abs(arcLength);
+  }
+  const viaCount = vias ? vias.length : 0;
+  for (const via of vias || []) addCopperNet(via, true);
+  const pcbMetrics = {
+    lineAvailable: lines !== null,
+    arcAvailable: arcs !== null,
+    viaAvailable: vias !== null,
+    lineLengthMil,
+    arcLengthMil,
+    lineCount,
+    arcCount,
+    viaCount,
+    copperNets: Array.from(copperNets).sort(),
+    pcbDrcDetailed,
+    minClearanceMm: null,
+  };
   const gerber = await toBase64(await eda.pcb_ManufactureData.getGerberFile('export_gerber'));
   const bom = await toBase64(await eda.pcb_ManufactureData.getBomFile('export_bom', 'csv'));
   const pickAndPlace = await toBase64(await eda.pcb_ManufactureData.getPickAndPlaceFile('export_cpl', 'csv'));
@@ -610,6 +726,8 @@ return (async () => {
     pcbDrc,
     pcbDrcPassed,
     pcbDrcDetail,
+    pcbDrcDetailed,
+    pcbMetrics,
     gerber,
     bom,
     pickAndPlace,
@@ -671,6 +789,133 @@ def _drc_counts(value: Any) -> tuple[int, int, bool]:
 
     visit(value)
     return errors, warnings, errors == 0 and not explicit_failure
+
+
+def _extract_pcb_metrics(
+    manufacturing: dict[str, Any],
+    expected_multi_pin_nets: set[str],
+    pcb_passed: bool,
+) -> dict[str, Any]:
+    """Normalize live PCB geometry telemetry without fabricating unavailable values."""
+    raw_metrics = manufacturing.get("pcbMetrics")
+    metrics = raw_metrics if isinstance(raw_metrics, dict) else {}
+    line_available = metrics.get("lineAvailable") is True
+    arc_available = metrics.get("arcAvailable") is True
+    via_available = metrics.get("viaAvailable") is True
+
+    def finite_metric(name: str, default: float = 0.0) -> float:
+        try:
+            value = float(metrics.get(name, default))
+        except (TypeError, ValueError):
+            return default
+        return value if math.isfinite(value) else default
+
+    line_mil = finite_metric("lineLengthMil")
+    arc_mil = finite_metric("arcLengthMil")
+    arc_count = int(finite_metric("arcCount"))
+    total_track_length_mm = None
+    track_segment_count = None
+    if line_available:
+        if arc_available or arc_count == 0:
+            total_track_length_mm = round((line_mil + arc_mil) * 0.0254, 4)
+        track_segment_count = int(finite_metric("lineCount")) + arc_count
+
+    copper_nets = {
+        str(net).strip() for net in metrics.get("copperNets", [])
+        if str(net).strip()
+    }
+    missing_nets = {str(net).strip() for net in expected_multi_pin_nets} - copper_nets
+    pcb_drc_detailed = manufacturing.get("pcbDrcDetailed", metrics.get("pcbDrcDetailed"))
+    unrouted_items: list[dict[str, Any]] = []
+    unrouted_nets: set[str] = set()
+
+    def inspect_drc(value: Any) -> None:
+        if isinstance(value, list):
+            for child in value:
+                inspect_drc(child)
+            return
+        if isinstance(value, str):
+            if re.search(r"no connection|unrouted|ratline", value, re.IGNORECASE):
+                unrouted_items.append({})
+            return
+        if not isinstance(value, dict):
+            return
+        text = " ".join(str(value.get(key) or "") for key in (
+            "type", "severity", "level", "rule", "ruleType", "message", "description", "name",
+        ))
+        if re.search(r"no connection|unrouted|ratline", text, re.IGNORECASE):
+            unrouted_items.append(value)
+            for key in ("net", "netName", "net_name", "network"):
+                net = value.get(key)
+                if net is not None and str(net).strip():
+                    unrouted_nets.add(str(net).strip())
+                    break
+            match = re.search(
+                r"\bnet(?:\s*name)?\s*(?:[:=]\s*|\s+)([a-z_][\w.+-]*)",
+                text,
+                re.IGNORECASE,
+            )
+            if match:
+                unrouted_nets.add(match.group(1))
+        for child in value.values():
+            if isinstance(child, (dict, list)):
+                inspect_drc(child)
+
+    inspect_drc(pcb_drc_detailed)
+    drc_unrouted_count = len(unrouted_items)
+    if pcb_drc_detailed is not None:
+        if drc_unrouted_count:
+            unrouted_net_count = max(
+                drc_unrouted_count,
+                len(unrouted_nets | missing_nets) if line_available else drc_unrouted_count,
+            )
+        elif pcb_passed:
+            unrouted_net_count = 0
+        elif line_available:
+            unrouted_net_count = len(missing_nets)
+        else:
+            unrouted_net_count = 0
+    elif line_available and expected_multi_pin_nets:
+        unrouted_net_count = len(missing_nets)
+    else:
+        unrouted_net_count = None
+
+    clearance_values: dict[str, float] = {}
+
+    def inspect_clearance(value: Any) -> None:
+        if isinstance(value, dict):
+            for key, child in value.items():
+                if key in {"minClearanceMm", "minClearanceMil"} and not isinstance(child, bool):
+                    try:
+                        number = float(child)
+                    except (TypeError, ValueError):
+                        continue
+                    if math.isfinite(number):
+                        clearance_values.setdefault(key, number)
+                if isinstance(child, (dict, list)):
+                    inspect_clearance(child)
+        elif isinstance(value, list):
+            for child in value:
+                inspect_clearance(child)
+
+    inspect_clearance(manufacturing)
+    inspect_clearance(pcb_drc_detailed)
+    min_clearance_mm = None
+    if "minClearanceMm" in clearance_values:
+        min_clearance_mm = float(clearance_values["minClearanceMm"])
+    elif "minClearanceMil" in clearance_values:
+        min_clearance_mm = round(clearance_values["minClearanceMil"] * 0.0254, 4)
+
+    return {
+        "metrics_schema_version": "v0.3",
+        "coord_unit_source": "lceda_mil_0.0254mm",
+        "layer_filter": "copper_layers: TOP(1), BOTTOM(2), INNER_1..INNER_30(15..44)",
+        "total_track_length_mm": total_track_length_mm,
+        "track_segment_count": track_segment_count,
+        "via_count": int(finite_metric("viaCount")) if via_available else None,
+        "unrouted_net_count": unrouted_net_count,
+        "min_clearance_mm": min_clearance_mm,
+    }
 
 
 def _write_artifact(path: Path, encoded: Any, label: str) -> None:
@@ -833,6 +1078,18 @@ def export_synthesized_design_to_eprj3(
             if isinstance(manufacturing.get("pcbDrcPassed"), bool):
                 pcb_passed = manufacturing["pcbDrcPassed"] and pcb_errors == 0
             pcb_detail = manufacturing.get("pcbDrcDetail")
+            pins_by_net: dict[str, set[tuple[str, str]]] = {}
+            for component in normalized["components"]:
+                for connection in component["connections"]:
+                    pins_by_net.setdefault(connection["net"], set()).add(
+                        (component["refdes"], connection["pad_number"])
+                    )
+            expected_multi_pin_nets = {
+                net for net, pins in pins_by_net.items() if len(pins) > 1
+            }
+            pcb_metrics = _extract_pcb_metrics(
+                manufacturing, expected_multi_pin_nets, pcb_passed,
+            )
 
             gerber_path = output / "gerber.zip"
             bom_path = output / "bom_eda.csv"
@@ -879,6 +1136,7 @@ def export_synthesized_design_to_eprj3(
         "sch_drc_errors": sch_errors,
         "pcb_drc_passed": pcb_passed,
         "pcb_drc_detail": pcb_detail,
+        "pcb_metrics": pcb_metrics,
         "cold_reopen_runs": cold_reopen_runs,
         "cold_reopen_deterministic": deterministic,
         "unique_net_hashes": list(reopen_report.get("unique_net_hashes", [])),
@@ -923,4 +1181,8 @@ def build_eda_exporter_callback(
     return exporter
 
 
-__all__ = ["build_eda_exporter_callback", "export_synthesized_design_to_eprj3"]
+__all__ = [
+    "build_eda_exporter_callback",
+    "export_synthesized_design_to_eprj3",
+    "_extract_pcb_metrics",
+]

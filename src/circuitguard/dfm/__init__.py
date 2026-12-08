@@ -10,6 +10,7 @@ from .repair import (
     JsonBoardMutationExecutor,
     RepairExecutionResult,
     SafetyVeto,
+    compute_dfm_quality_metrics,
 )
 from .rules import (
     DFM_BOM_EXTENDED_PART,
@@ -52,4 +53,5 @@ __all__ = [
     "CallbackBoardMutationExecutor",
     "ExternalBoardMutationExecutor",
     "DfmRepairEngine",
+    "compute_dfm_quality_metrics",
 ]

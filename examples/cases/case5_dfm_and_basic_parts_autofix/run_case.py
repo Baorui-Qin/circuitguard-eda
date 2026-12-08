@@ -100,6 +100,7 @@ def run_case(output_dir=None) -> dict:
         "feeder_fee_saved_usd": report.feeder_fee_saved_usd,
         "drc_clean_after": report.drc_clean_after,
         "repaired_board": report.repaired_board,
+        "dfm_quality_metrics": report.dfm_quality_metrics,
     }
     (out / "repaired_board.json").write_text(
         json.dumps(report.repaired_board, indent=2, sort_keys=True) + "\n", encoding="utf-8"
@@ -120,6 +121,7 @@ def run_case(output_dir=None) -> dict:
         "netlist_preserved": True,
         "drc_clean_after": report.drc_clean_after,
         "output_dir": str(out),
+        "dfm_quality_metrics": report.dfm_quality_metrics,
     }
 
 

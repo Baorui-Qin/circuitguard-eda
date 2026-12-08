@@ -9,8 +9,8 @@ from .solver import (
 )
 from .synthesizer import (
     BoardSynthesizer, ExporterCallback, LiveEdaVerificationResult, ModuleContract,
-    PlacementContract, PlacementRegion, SynthesizedDesign, export_bundle,
-    verify_live_eda_delivery,
+    PlacementContract, PlacementRegion, SynthesizedDesign, compute_bom_cost_metrics,
+    export_bundle, verify_live_eda_delivery,
 )
 
 __all__ = [
@@ -20,6 +20,6 @@ __all__ = [
     "MAX_LOW_SPEED_INTERFACES", "BoardDesignRequest", "SolverChoice",
     "BasicPartsSolver", "ModuleContract", "PlacementRegion", "PlacementContract",
     "SynthesizedDesign", "BoardSynthesizer", "ExporterCallback", "export_bundle",
-    "LiveEdaVerificationResult", "verify_live_eda_delivery",
+    "LiveEdaVerificationResult", "verify_live_eda_delivery", "compute_bom_cost_metrics",
     "PowerRailReport", "build_power_spice_netlist", "verify_power_rail",
 ]

@@ -10,7 +10,10 @@ from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from importlib.util import resolve_name
 import json
+import math
 from pathlib import Path
+import shutil
+import subprocess
 from types import SimpleNamespace
 from unittest.mock import Mock
 
@@ -738,6 +741,245 @@ def test_live_lceda_pro_doctor_mode_and_cold_reopen():
     assert report["snapshot"].reopen_count == 2
 
 
+def _run_mock_pcb_export_js(*, lines=None, arcs=None, vias=None, drc_detailed=None,
+                            drc_passed=True, detailed_mode="normal", primitive_error=False):
+    node = shutil.which("node")
+    if node is None:
+        pytest.skip("Node.js is required to execute mocked PCB bridge JavaScript")
+    from circuitguard.eda.synthesized_exporter import _PCB_EXPORT_JS
+
+    encoded = base64.b64encode(b"mock manufacturing artifact").decode("ascii")
+    config = {
+        "source": _PCB_EXPORT_JS,
+        "lines": lines,
+        "arcs": arcs,
+        "vias": vias,
+        "drcDetailed": drc_detailed,
+        "drcPassed": drc_passed,
+        "detailedMode": detailed_mode,
+        "primitiveError": primitive_error,
+        "encoded": encoded,
+    }
+    script = r"""
+const fs = require('fs');
+const config = JSON.parse(fs.readFileSync(0, 'utf8'));
+globalThis.__CLI__ = { args: {
+  ctx: { pcbUuid: 'pcb', pageUuid: 'page' },
+  board: { board_width_mil: 100, board_height_mil: 100 },
+  placements: [],
+  autoroute: false,
+} };
+globalThis.FileReader = class {
+  readAsDataURL(blob) {
+    this.result = 'data:application/octet-stream;base64,' + blob.data;
+    this.onload();
+  }
+};
+const artifact = async () => ({ data: config.encoded });
+const primitive = row => {
+  const item = { ...(row.properties || {}) };
+  for (const [key, value] of Object.entries(row.state || {})) {
+    item['getState_' + key] = () => value;
+  }
+  return item;
+};
+const primitiveApi = rows => rows === undefined ? undefined : {
+  getAll: async () => {
+    if (config.primitiveError) throw new Error('primitive API unavailable');
+    return rows.map(primitive);
+  },
+};
+const detailedCalls = [];
+globalThis.eda = {
+  dmt_Project: { getCurrentProjectInfo: async () => ({ data: [{
+    pcb: { uuid: 'pcb' }, schematic: { page: [{ uuid: 'page' }] },
+  }] }) },
+  dmt_EditorControl: {
+    openDocument: async () => ({}), waitForDocumentReady: async () => ({}),
+  },
+  pcb_MathPolygon: { createPolygon: value => value },
+  pcb_PrimitivePolyline: { create: async () => ({}) },
+  pcb_PrimitiveComponent: { getAll: async () => [] },
+  pcb_PrimitiveLine: primitiveApi(config.lines),
+  pcb_PrimitiveArc: primitiveApi(config.arcs),
+  pcb_PrimitiveVia: primitiveApi(config.vias),
+  pcb_Document: { importChanges: async () => ({}), save: async () => ({}) },
+  pcb_Drc: {
+    check: async () => config.drcPassed,
+    checkDetailed: async (...args) => {
+      detailedCalls.push(args);
+      if (config.detailedMode === 'fallback' && args.length) {
+        throw new Error('two-argument form unsupported');
+      }
+      if (config.detailedMode === 'unavailable') throw new Error('DRC detail unavailable');
+      return config.drcDetailed;
+    },
+  },
+  pcb_ManufactureData: {
+    getGerberFile: artifact, getBomFile: artifact, getPickAndPlaceFile: artifact,
+  },
+  sch_ManufactureData: { getNetlistFile: artifact },
+};
+const run = new Function('eda', config.source);
+run(eda).then(result => {
+  console.log(JSON.stringify({ result, detailedCalls }));
+}).catch(error => {
+  console.error(error.stack);
+  process.exitCode = 1;
+});
+"""
+    completed = subprocess.run(
+        [node, "-e", script], input=json.dumps(config), text=True,
+        capture_output=True, timeout=30, check=False,
+    )
+    assert completed.returncode == 0, completed.stderr
+    return json.loads(completed.stdout)
+
+
+def test_pcb_export_js_collects_copper_geometry_and_always_checks_detailed_drc():
+    outcome = _run_mock_pcb_export_js(
+        lines=[
+            {"state": {"Layer": "TOP", "StartX": 0, "StartY": 0, "EndX": 100, "EndY": 0, "Net": "VCC"}},
+            {"state": {"Layer": 2, "StartX": 0, "StartY": 0, "EndX": 30, "EndY": 40, "Net": "GND"}},
+            {"properties": {"layer": "inner_30", "startX": 0, "startY": 0,
+                            "endX": 20, "endY": 0, "net": "VCC"}},
+            {"state": {"Layer": 11, "StartX": 0, "StartY": 0, "EndX": 9999, "EndY": 0, "Net": "VCC"}},
+            {"state": {"Layer": 3, "StartX": 0, "StartY": 0, "EndX": 9999, "EndY": 0, "Net": "VCC"}},
+            {"state": {"Layer": 5, "StartX": 0, "StartY": 0, "EndX": 9999, "EndY": 0, "Net": "VCC"}},
+        ],
+        arcs=[
+            {"state": {"Layer": "TOPLAYER", "Radius": 10, "DeltaRad": 1.5707963267948966, "Net": "VCC"}},
+            {"state": {"Layer": "BOTTOMLAYER", "StartX": 0, "StartY": 0,
+                       "EndX": 100, "EndY": 0, "ArcAngle": 180, "Net": "GND"}},
+            {"state": {"Layer": 11, "Radius": 10000, "DeltaRad": 3.141592653589793, "Net": "VCC"}},
+        ],
+        vias=[{"state": {"Net": "VCC"}}, {"properties": {"net": "GND"}}],
+        drc_detailed=[],
+    )
+    result = outcome["result"]
+    metrics = result["pcbMetrics"]
+    assert outcome["detailedCalls"] == [[True, False]]
+    assert result["pcbDrcPassed"] is True
+    assert result["pcbDrcDetail"] is None
+    assert result["pcbDrcDetailed"] == []
+    assert metrics["lineAvailable"] is True
+    assert metrics["arcAvailable"] is True
+    assert metrics["viaAvailable"] is True
+    assert metrics["lineLengthMil"] == 170
+    assert metrics["arcLengthMil"] == pytest.approx(55 * math.pi)
+    assert metrics["lineCount"] == 3
+    assert metrics["arcCount"] == 2
+    assert metrics["viaCount"] == 2
+    assert metrics["copperNets"] == ["GND", "VCC"]
+    assert metrics["minClearanceMm"] is None
+
+
+def test_extract_pcb_metrics_combines_lines_arcs_and_vias():
+    from circuitguard.eda.synthesized_exporter import _extract_pcb_metrics
+
+    manufacturing = {"pcbMetrics": {
+        "lineAvailable": True, "arcAvailable": True, "viaAvailable": True,
+        "lineLengthMil": 170, "arcLengthMil": 55 * math.pi,
+        "lineCount": 3, "arcCount": 2, "viaCount": 2,
+        "copperNets": ["GND", "VCC"], "pcbDrcDetailed": [],
+        "minClearanceMm": None,
+    }}
+    metrics = _extract_pcb_metrics(manufacturing, {"VCC", "GND"}, True)
+    assert metrics == {
+        "metrics_schema_version": "v0.3",
+        "coord_unit_source": "lceda_mil_0.0254mm",
+        "layer_filter": "copper_layers: TOP(1), BOTTOM(2), INNER_1..INNER_30(15..44)",
+        "total_track_length_mm": round((170 + 55 * math.pi) * 0.0254, 4),
+        "track_segment_count": 5,
+        "via_count": 2,
+        "unrouted_net_count": 0,
+        "min_clearance_mm": None,
+    }
+
+
+@pytest.mark.parametrize(("detailed", "pcb_passed", "expected"), [
+    ([{"type": "No Connection", "net": "VCC"}], False, 2),
+    ([], False, 1),
+    ([], True, 0),
+    (None, False, 1),
+    (None, True, 1),
+])
+def test_extract_pcb_metrics_cross_checks_drc_and_missing_multi_pin_nets(detailed, pcb_passed, expected):
+    from circuitguard.eda.synthesized_exporter import _extract_pcb_metrics
+
+    manufacturing = {"pcbMetrics": {
+        "lineAvailable": True, "arcAvailable": True, "viaAvailable": True,
+        "lineLengthMil": 10, "arcLengthMil": 0, "lineCount": 1, "arcCount": 0,
+        "viaCount": 0, "copperNets": ["VCC"], "pcbDrcDetailed": detailed,
+    }}
+    metrics = _extract_pcb_metrics(manufacturing, {"VCC", "MISSING"}, pcb_passed)
+    assert metrics["unrouted_net_count"] == expected
+
+
+def test_extract_pcb_metrics_extracts_distinct_ratline_nets_and_clearance():
+    from circuitguard.eda.synthesized_exporter import _extract_pcb_metrics
+
+    manufacturing = {"pcbMetrics": {
+        "lineAvailable": True, "arcAvailable": True, "viaAvailable": False,
+        "lineLengthMil": 10, "arcLengthMil": 0, "lineCount": 1, "arcCount": 0,
+        "viaCount": 0, "copperNets": [],
+        "pcbDrcDetailed": {"violations": [
+            {"message": "Unrouted net: MISSING"},
+            {"description": "Ratline for net MISSING"},
+            {"message": "No Connection", "netName": "OTHER"},
+        ], "minClearanceMil": 8},
+    }}
+    metrics = _extract_pcb_metrics(manufacturing, {"MISSING", "OTHER", "VCC"}, False)
+    assert metrics["unrouted_net_count"] == 3
+    assert metrics["via_count"] is None
+    assert metrics["min_clearance_mm"] == 0.2032
+
+
+def test_pcb_export_js_drc_detail_fallback_and_unavailable_apis():
+    fallback = _run_mock_pcb_export_js(
+        drc_detailed=[{"type": "No Connection", "net": "VCC"}], drc_passed=False,
+        detailed_mode="fallback",
+    )
+    assert fallback["detailedCalls"] == [[True, False], []]
+    assert fallback["result"]["pcbDrcPassed"] is False
+    assert fallback["result"]["pcbDrcDetail"] == [{"type": "No Connection", "net": "VCC"}]
+    metrics = fallback["result"]["pcbMetrics"]
+    assert metrics["lineAvailable"] is False
+    assert metrics["arcAvailable"] is False
+    assert metrics["viaAvailable"] is False
+    assert metrics["pcbDrcDetailed"] == [{"type": "No Connection", "net": "VCC"}]
+
+    unavailable = _run_mock_pcb_export_js(detailed_mode="unavailable", primitive_error=True,
+                                          drc_passed=True, lines=[], arcs=[], vias=[])
+    assert unavailable["result"]["pcbDrcPassed"] is True
+    assert unavailable["result"]["pcbDrcDetail"] is None
+    assert unavailable["result"]["pcbDrcDetailed"] is None
+    assert all(unavailable["result"]["pcbMetrics"][key] is False
+               for key in ("lineAvailable", "arcAvailable", "viaAvailable"))
+
+
+def test_extract_pcb_metrics_unavailable_values_are_explicitly_none():
+    from circuitguard.eda.synthesized_exporter import _extract_pcb_metrics
+
+    metrics = _extract_pcb_metrics({}, {"VCC", "GND"}, True)
+    assert metrics["metrics_schema_version"] == "v0.3"
+    assert metrics["total_track_length_mm"] is None
+    assert metrics["track_segment_count"] is None
+    assert metrics["via_count"] is None
+    assert metrics["unrouted_net_count"] is None
+    assert metrics["min_clearance_mm"] is None
+
+    malformed = _extract_pcb_metrics({"pcbMetrics": {
+        "lineAvailable": True, "arcAvailable": False, "viaAvailable": True,
+        "lineLengthMil": float("inf"), "arcLengthMil": float("nan"),
+        "lineCount": 0, "arcCount": 1, "viaCount": float("inf"),
+        "copperNets": [], "minClearanceMm": float("inf"),
+    }}, set(), False)
+    assert malformed["total_track_length_mm"] is None
+    assert malformed["via_count"] == 0
+    assert malformed["min_clearance_mm"] is None
+
+
 def test_export_synthesized_design_to_eprj3_fails_closed_when_unavailable(tmp_path):
     output_dir = tmp_path / "export"
     bridge = SimpleNamespace(is_available=Mock(return_value=False))
@@ -910,6 +1152,14 @@ def test_export_synthesized_design_to_eprj3_with_mock_bridge_and_callback(tmp_pa
     assert len(report["exported_bom_rows"]) == 2
     assert report["sch_drc_passed"] is True
     assert report["pcb_drc_passed"] is True
+    assert report["pcb_metrics"]["metrics_schema_version"] == "v0.3"
+    assert report["pcb_metrics"]["coord_unit_source"] == "lceda_mil_0.0254mm"
+    assert report["pcb_metrics"]["total_track_length_mm"] is None
+    assert report["pcb_metrics"]["track_segment_count"] is None
+    assert report["pcb_metrics"]["via_count"] is None
+    assert report["pcb_metrics"]["unrouted_net_count"] is None
+    assert report["pcb_metrics"]["min_clearance_mm"] is None
+    assert json.loads(Path(report["report_path"]).read_text(encoding="utf-8"))["pcb_metrics"] == report["pcb_metrics"]
     assert ("cold_reopen_verify", Path(report["eprj3_path"]), 2, True) in calls
 
     wire_calls = [
@@ -1003,4 +1253,13 @@ def test_live_export_synthesized_design_to_eprj3(tmp_path):
     assert report["cpl_path"].endswith(".csv")
     assert report["sch_drc_passed"] is True
     assert report["pcb_drc_passed"] is True
+    pcb_metrics = report["pcb_metrics"]
+    assert pcb_metrics["metrics_schema_version"] == "v0.3"
+    assert pcb_metrics["coord_unit_source"] == "lceda_mil_0.0254mm"
+    assert pcb_metrics["total_track_length_mm"] > 0
+    assert pcb_metrics["track_segment_count"] > 0
+    assert isinstance(pcb_metrics["via_count"], int) and pcb_metrics["via_count"] >= 0
+    assert pcb_metrics["unrouted_net_count"] == 0
+    assert pcb_metrics["min_clearance_mm"] is None
+    assert json.loads(Path(report["report_path"]).read_text(encoding="utf-8"))["pcb_metrics"] == pcb_metrics
     assert report["cold_reopen_deterministic"] is True
