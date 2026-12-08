@@ -105,6 +105,17 @@ def _mcu_pins(mpn: str) -> dict[str, str]:
         "16": "RS485_TX", "17": "RS485_RX", "18": "RS485_DE",
         "26": "XTAL_1", "27": "XTAL_2",
     }
+    if mpn == "CH32V203C8T6":
+        return {
+            "1": "VBAT",
+            "5": "OSC_IN/PD0", "6": "OSC_OUT/PD1",
+            "7": "NRST", "8": "VSSA", "9": "VDDA",
+            "12": "PA2/ADC2", "13": "PA3/ADC3", "14": "PA4/ADC4/DAC0",
+            "23": "VSS_1", "24": "VDD_VIO_1", "25": "PB12", "26": "PB13",
+            "30": "PA9", "31": "PA10", "32": "PA11/USB1DM", "33": "PA12/USB1DP",
+            "34": "PA13/SWDIO", "35": "VSS_2", "36": "VDD_2", "37": "PA14/SWCLK",
+            "42": "PB6", "43": "PB7", "44": "BOOT0", "47": "VSS_3", "48": "VDD_VIO_3",
+        }
     if mpn == "ESP32-C3FN4":
         return {
             "1": "GND", "2": "3V3", "3": "EN", "4": "USB_D-", "5": "USB_D+",
@@ -119,20 +130,14 @@ def _mcu_pins(mpn: str) -> dict[str, str]:
 
 
 def _typec_pins() -> dict[str, str]:
-    # Mid-mount, 16-pin Type-C receptacle; A1/A4/A9/A12 and shield are ground.
+    # Mid-mount, 16-pin Type-C receptacle with paired power/ground pads.
     return {
-        "A1": "GND", "A2": "USB_TX1", "A3": "USB_RX1", "A4": "GND",
-        "A5": "USB_CC1", "A6": "USB_D+", "A7": "USB_D-", "A8": "SBU1",
-        "A9": "VBUS", "A10": "USB_RX2", "A11": "USB_TX2", "A12": "GND",
-        "B1": "GND", "B2": "USB_TX2", "B3": "USB_RX2", "B4": "GND",
-        "B5": "USB_CC2", "B6": "USB_D+", "B7": "USB_D-", "B8": "SBU2",
-        "B9": "VBUS", "B10": "USB_RX1", "B11": "USB_TX1", "B12": "GND",
-        "SHIELD": "GND",
+        "A1B12": "GND", "A4B9": "VBUS", "A5": "CC1", "A6": "DP1", "A7": "DN1",
+        "A8": "SBU1", "B1A12": "GND", "B4A9": "VBUS", "B5": "CC2",
+        "B6": "DP2", "B7": "DN2", "B8": "SBU2",
     }
 
 
-# Four physical pads share a net in the assembled BOM/netlist; electrically
-# VBUS pins remain exposed separately in the pinout for connector checks.
 def _pins(**roles: str) -> dict[str, str]:
     return roles
 
@@ -160,7 +165,7 @@ PARTS_CATALOG: list[PartSpec] = [
           esd_kv=30.0, vin_max_v=5.5,
           pins=_pins(**{"1": "USB_D-", "2": "GND", "3": "USB_D+",
                         "4": "USB_D+", "5": "GND", "6": "USB_D-"})),
-    _part("C85097", "B5819W", "diode", "SOD-123", "BASIC", 0.035,
+    _part("C2943878", "B5819W", "diode", "SOD-123", "EXTENDED", 0.035,
           vin_max_v=40.0, iout_max_a=1.0,
           pins=_pins(**{"1": "K", "2": "A"})),
 
@@ -171,7 +176,7 @@ PARTS_CATALOG: list[PartSpec] = [
     _part("C82942", "ME6211C33M5G-N", "ldo", "SOT-23-5", "BASIC", 0.055,
           vin_min_v=2.0, vin_max_v=6.0, vout_v=3.3, iout_max_a=0.5,
           dropout_v=0.25,
-          pins=_pins(**{"1": "VIN", "2": "GND", "3": "EN", "4": "VOUT", "5": "NC"})),
+          pins=_pins(**{"1": "VIN", "2": "VSS", "3": "CE", "4": "NC", "5": "VOUT"})),
     _part("C5446", "XC6206P332MR", "ldo", "SOT-23-3", "BASIC", 0.045,
           vin_min_v=1.8, vin_max_v=6.0, vout_v=3.3, iout_max_a=0.2,
           dropout_v=0.25,
@@ -194,7 +199,7 @@ PARTS_CATALOG: list[PartSpec] = [
           iout_max_a=1.6, value="4.7uH", temp=(-40.0, 125.0),
           pins=_pins(**{"1": "L1", "2": "L2"})),
 
-    _part("C48909", "CH32V203C8T6", "mcu", "LQFP-48", "BASIC", 0.72,
+    _part("C3001172", "CH32V203C8T6", "mcu", "LQFP-48", "BASIC", 0.72,
           vin_min_v=2.7, vin_max_v=3.6, iout_max_a=0.05,
           pins=_mcu_pins("CH32V203C8T6")),
     _part("C51880", "STM32F103C8T6", "mcu", "LQFP-48", "BASIC", 0.88,
@@ -207,15 +212,15 @@ PARTS_CATALOG: list[PartSpec] = [
           vin_min_v=2.7, vin_max_v=3.6, iout_max_a=0.05,
           pins=_mcu_pins("ESP32-C3FN4")),
 
-    _part("C78772", "SHT30-DIS-B", "sensor_i2c", "DFN-8", "EXTENDED", 0.95,
+    _part("C77361", "SHT30-DIS-B", "sensor_i2c", "DFN-8", "EXTENDED", 0.95,
           vin_min_v=2.15, vin_max_v=5.5, iout_max_a=0.01,
-          pins=_pins(**{"1": "SDA", "2": "ADDR", "3": "ALERT", "4": "GND",
-                        "5": "VDD", "6": "SCL", "7": "NC", "8": "NC"})),
+          pins=_pins(**{"1": "SDA", "2": "ADDR", "3": "ALERT", "4": "SCL",
+                        "5": "VDD", "6": "nRESET", "7": "R", "8": "VSS", "9": "EPAD"})),
     _part("C504493", "AHT20", "sensor_i2c", "DFN-8", "EXTENDED", 0.82,
           vin_min_v=2.2, vin_max_v=5.5, iout_max_a=0.01,
           pins=_pins(**{"1": "VDD", "2": "SDA", "3": "SCL", "4": "GND",
                         "5": "NC", "6": "NC", "7": "NC", "8": "NC"})),
-    _part("C233101", "HDR-1X4-2.54", "uart_iface", "2.54mm header", "BASIC", 0.06,
+    _part("C2718488", "2.54-1*4P", "uart_iface", "HDR-1x4-2.54mm", "BASIC", 0.06,
           pins=_pins(**{"1": "UART_TX", "2": "UART_RX", "3": "GND", "4": "VCC"})),
     _part("C8963", "SP3485EN-L/TR", "rs485_trx", "SOIC-8", "EXTENDED", 0.45,
           vin_min_v=3.0, vin_max_v=5.5, iout_max_a=0.03,
@@ -224,7 +229,7 @@ PARTS_CATALOG: list[PartSpec] = [
     _part("C83420", "SM712", "rs485_trx", "SOT-23-8", "EXTENDED", 0.12,
           pins=_pins(**{"1": "A", "2": "GND", "3": "B", "4": "NC",
                         "5": "NC", "6": "NC", "7": "NC", "8": "NC"})),
-    _part("C116011", "HDR-1X4-2.54", "header", "2.54mm header", "BASIC", 0.06,
+    _part("C54620387", "HMT-2.54-1*4PM", "header", "HDR-1x4-2.54mm", "BASIC", 0.06,
           pins=_pins(**{"1": "SWDIO", "2": "GND", "3": "SWCLK", "4": "NRST"})),
 
     _r("C23186", "5.1k", "0603", 0.003),
@@ -241,7 +246,7 @@ PARTS_CATALOG: list[PartSpec] = [
     _c("C15849", "1uF", "0603", 25.0, "X5R", 0.01),
     _c("C1653", "22pF", "0603", 50.0, "C0G", 0.004),
     _part("C115962", "8MHz", "crystal", "HC-49S-SMD", "BASIC", 0.09,
-          value="8MHz", pins=_pins(**{"1": "XTAL_1", "2": "XTAL_2"})),
+          value="8MHz", pins=_pins(**{"1": "OSC1", "2": "OSC2"})),
 ]
 
 

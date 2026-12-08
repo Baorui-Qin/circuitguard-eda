@@ -8,8 +8,9 @@ from .solver import (
     SafetyConstraintError, SolverChoice,
 )
 from .synthesizer import (
-    BoardSynthesizer, ExporterCallback, ModuleContract, PlacementContract,
-    PlacementRegion, SynthesizedDesign, export_bundle,
+    BoardSynthesizer, ExporterCallback, LiveEdaVerificationResult, ModuleContract,
+    PlacementContract, PlacementRegion, SynthesizedDesign, export_bundle,
+    verify_live_eda_delivery,
 )
 
 __all__ = [
@@ -19,5 +20,6 @@ __all__ = [
     "MAX_LOW_SPEED_INTERFACES", "BoardDesignRequest", "SolverChoice",
     "BasicPartsSolver", "ModuleContract", "PlacementRegion", "PlacementContract",
     "SynthesizedDesign", "BoardSynthesizer", "ExporterCallback", "export_bundle",
+    "LiveEdaVerificationResult", "verify_live_eda_delivery",
     "PowerRailReport", "build_power_spice_netlist", "verify_power_rail",
 ]

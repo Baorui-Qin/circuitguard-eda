@@ -1,7 +1,7 @@
 {
   "ambient_temp_c": 25.0,
-  "board_height_mm": 40.0,
-  "board_width_mm": 50.0,
+  "board_height_mm": 60.0,
+  "board_width_mm": 80.0,
   "interfaces": [
     "i2c",
     "uart"

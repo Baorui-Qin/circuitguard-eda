@@ -11,4 +11,21 @@ $env:PYTHONPATH = "src"
 python examples/cases/case4_mcu_sensor_board_forward_design/run_case.py
 ```
 
-Expected: `oracle_status = PASS`, `power_rail_pass = true`, independent `R_CC1` / `R_CC2` sinks, and all requested export files present.
+Expected: `oracle_status = PASS`, `power_rail_pass = true`, independent `R_CC1` / `R_CC2` sinks, and all requested export files present. Offline mode returns `status = metadata_only` and `delivered = false`; its JSON/CSV metadata is not a fabricated board delivery.
+
+## Live LCEDA Pro delivery
+
+```powershell
+$env:PYTHONPATH = "src"
+python examples/cases/case4_mcu_sensor_board_forward_design/run_case.py --live-eda --cold-reopen-runs 10
+```
+
+Live mode invokes the LCEDA Pro exporter, writes `live_export_report.json`, and verifies all four delivery gates: non-empty parseable `.eprj3`/Gerber/BOM/CPL artifacts, zero-ERC/DRC failures, at least one deterministic cold reopen, and normalized BOM/netlist equivalence to the synthesized design. A passing run returns `status = live_eda_delivered` and `delivered = true`. Any failed gate returns `delivered = false`, its error code (for example `DESIGN_MISMATCH`), and verification reasons; the script exits with code `2`.
+
+Use `--no-autoroute` to request an unrouted live PCB. The same options are available through the CLI:
+
+```powershell
+python -m circuitguard.cli design --live-eda --cold-reopen-runs 10 --out design_output --format json
+```
+
+The CLI also exits with code `2` when live delivery verification fails.

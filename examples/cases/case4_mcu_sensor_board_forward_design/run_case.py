@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import argparse
 import json
 from pathlib import Path
 import tempfile
@@ -12,6 +13,7 @@ from circuitguard.design_modules import (
     BoardDesignRequest,
     BoardSynthesizer,
     export_bundle,
+    verify_live_eda_delivery,
     verify_power_rail,
 )
 from circuitguard.ir import (
@@ -96,17 +98,37 @@ def _to_circuit_ir(design) -> CircuitIR:
     )
 
 
-def run_case(output_dir=None, secret_key: str | None = DEFAULT_SECRET_KEY) -> dict:
+def run_case(
+    output_dir=None,
+    secret_key: str | None = DEFAULT_SECRET_KEY,
+    *,
+    live_eda: bool = False,
+    cold_reopen_runs: int = 10,
+    autoroute: bool = True,
+    eda_exporter=None,
+) -> dict:
     request = BoardDesignRequest(**json.loads((CASE_DIR / "design_request.json").read_text(encoding="utf-8")))
     design = BoardSynthesizer().synthesize(request)
     power = verify_power_rail(design)
     if not power.pass_criteria.get("passed"):
         raise RuntimeError(f"power rail failed: {power.pass_criteria}")
     out = Path(output_dir) if output_dir else Path(tempfile.mkdtemp(prefix="cg-case4-"))
-    paths = export_bundle(design, out)
+    exporter = None
+    if live_eda:
+        exporter = eda_exporter
+        if exporter is None:
+            from circuitguard.eda import build_eda_exporter_callback
+            exporter = build_eda_exporter_callback(
+                cold_reopen_runs=cold_reopen_runs, autoroute=autoroute,
+            )
+    paths = export_bundle(design, out, eda_exporter=exporter)
     required = {"circuit_ir", "placement_contract", "bom", "cpl", "project_manifest"}
     if not required <= paths.keys() or not all(paths[key].exists() for key in required):
         raise RuntimeError("export bundle is incomplete")
+    verification = None
+    if live_eda:
+        report = json.loads(paths["live_export_report"].read_text(encoding="utf-8"))
+        verification = verify_live_eda_delivery(design, report, output_dir=out)
 
     ir = _to_circuit_ir(design)
     cc_status, _, cc_errors = check_typec_cc_invariants(ir)
@@ -140,8 +162,12 @@ def run_case(output_dir=None, secret_key: str | None = DEFAULT_SECRET_KEY) -> di
 
     basic = sum(row["part_tier"] == "BASIC" for row in design.bom)
     extended = sum(row["part_tier"] == "EXTENDED" for row in design.bom)
-    return {
+    result = {
         "case": "case4_mcu_sensor_board_forward_design",
+        "status": verification.error_code if verification and not verification.passed else (
+            "live_eda_delivered" if verification else "metadata_only"
+        ),
+        "delivered": bool(verification and verification.delivered),
         "oracle_status": verdict.status.value,
         "power_rail_pass": bool(power.pass_criteria.get("passed")),
         "basic_parts_count": basic,
@@ -153,7 +179,28 @@ def run_case(output_dir=None, secret_key: str | None = DEFAULT_SECRET_KEY) -> di
         "output_dir": str(out),
         "exported_files": {name: str(path) for name, path in paths.items()},
     }
+    if verification is not None:
+        result["live_eda_verification"] = verification.to_dict()
+    return result
+
+
+def _positive_int(value: str) -> int:
+    number = int(value)
+    if number < 1:
+        raise argparse.ArgumentTypeError("must be at least 1")
+    return number
 
 
 if __name__ == "__main__":
-    print(json.dumps(run_case(), indent=2, sort_keys=True))
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--output-dir")
+    parser.add_argument("--live-eda", action="store_true")
+    parser.add_argument("--cold-reopen-runs", type=_positive_int, default=10)
+    parser.add_argument("--no-autoroute", action="store_true")
+    args = parser.parse_args()
+    result = run_case(
+        args.output_dir, live_eda=args.live_eda,
+        cold_reopen_runs=args.cold_reopen_runs, autoroute=not args.no_autoroute,
+    )
+    print(json.dumps(result, indent=2, sort_keys=True))
+    raise SystemExit(2 if args.live_eda and not result["delivered"] else 0)

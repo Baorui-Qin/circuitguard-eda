@@ -36,6 +36,7 @@ from circuitguard.design_modules import (
     BoardSynthesizer,
     BasicPartsSolver,
     export_bundle,
+    verify_live_eda_delivery,
     verify_power_rail,
 )
 from circuitguard.ir import (
@@ -582,15 +583,21 @@ def _cmd_design(args: argparse.Namespace) -> int:
     design = BoardSynthesizer().synthesize(request)
     power = verify_power_rail(design, use_ngspice_if_available=args.verify_rail)
     out = Path(args.out)
-    eda = _optional_module("circuitguard.eda")
     exporter = None
-    if eda is not None:
-        exporter = getattr(eda, "eda_exporter", None)
-        if not callable(exporter):
-            exporter = getattr(eda, "export_bundle", None)
-        if not callable(exporter):
-            exporter = getattr(eda, "export_design", None)
-    paths = export_bundle(design, out, eda_exporter=exporter if callable(exporter) else None)
+    if args.live_eda:
+        eda = _optional_module("circuitguard.eda")
+        build_exporter = getattr(eda, "build_eda_exporter_callback", None)
+        if not callable(build_exporter):
+            raise RuntimeError("live EDA export is unavailable")
+        exporter = build_exporter(
+            cold_reopen_runs=args.cold_reopen_runs,
+            autoroute=not args.no_autoroute,
+        )
+    paths = export_bundle(design, out, eda_exporter=exporter)
+    live_verification = None
+    if args.live_eda:
+        report = _read_json(paths["live_export_report"])
+        live_verification = verify_live_eda_delivery(design, report, output_dir=out)
 
     ir = _synthesized_to_ir(design)
     topology_ir = deepcopy(ir)
@@ -625,7 +632,16 @@ def _cmd_design(args: argparse.Namespace) -> int:
         "exported_files": {name: str(path) for name, path in paths.items()},
         "decoupling_constraints": design.placement_contract.decoupling_constraints,
         "notes": design.notes,
+        "status": "metadata_only",
+        "delivered": False,
     }
+    if live_verification is not None:
+        payload["live_eda_verification"] = live_verification.to_dict()
+        payload["delivered"] = live_verification.delivered
+        payload["status"] = (
+            "live_eda_delivered" if live_verification.passed
+            else live_verification.error_code or "LIVE_EDA_FAILED"
+        )
     if args.format == "json":
         _print_json(payload)
     else:
@@ -636,7 +652,14 @@ def _cmd_design(args: argparse.Namespace) -> int:
         print(f"Topology oracle: {payload['oracle_status']}")
         for name, path in payload["exported_files"].items():
             print(f"{name}: {path}")
+        print(f"Delivery: {payload['status']}; delivered={payload['delivered']}")
+        if live_verification is not None and not live_verification.passed:
+            for reason in live_verification.reasons:
+                print(f"verification: {reason}", file=sys.stderr)
+            return 2
     if not payload["power_rail_pass"] or topology_verdict.status is not VerdictStatus.PASS:
+        return 2
+    if live_verification is not None and not live_verification.passed:
         return 2
     return 0
 
@@ -959,6 +982,9 @@ def build_parser() -> argparse.ArgumentParser:
     design_parser.add_argument("--no-prefer-basic", dest="prefer_basic", action="store_false")
     design_parser.add_argument("--out", default="design_output")
     design_parser.add_argument("--verify-rail", action="store_true")
+    design_parser.add_argument("--live-eda", action="store_true", default=False)
+    design_parser.add_argument("--cold-reopen-runs", type=_positive_int, default=10)
+    design_parser.add_argument("--no-autoroute", action="store_true", default=False)
     design_parser.add_argument("--secret-key")
     design_parser.add_argument("--format", choices=("json", "text"), default="text")
     design_parser.set_defaults(handler=_cmd_design)

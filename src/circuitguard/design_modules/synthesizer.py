@@ -6,9 +6,11 @@ import csv
 import io
 import json
 import math
-from dataclasses import dataclass, field
+import re
+import zipfile
+from dataclasses import asdict, dataclass, field
 from pathlib import Path
-from typing import Callable
+from typing import Any, Callable
 
 from .catalog import PARTS_BY_LCSC, PartSpec
 from .solver import (
@@ -17,6 +19,19 @@ from .solver import (
 
 ExporterCallback = Callable[["SynthesizedDesign", Path], dict[str, Path] | None]
 LOCKED_NETS = ["GND", "VBUS_5V", "VCC_3V3", "USB_CC1", "USB_CC2", "NRST"]
+
+# Conservative body/courtyard envelopes used only for placement clearance.
+_COURTYARD_SIZES_MM = {
+    "USB_Type-C_16P": (10.0, 7.6), "SOT-23-6": (4.0, 3.0),
+    "SOD-123": (4.0, 3.0), "SOT-223": (6.0, 7.0),
+    "SOT-23-5": (4.0, 3.0), "SOT-23-3": (3.5, 3.0),
+    "SOIC-8": (6.0, 6.0), "4.0x4.0mm": (5.0, 5.0),
+    "LQFP-48": (9.0, 9.0), "QFN-32": (5.0, 5.0),
+    "DFN-8": (4.0, 4.0), "HDR-1x4-2.54mm": (12.0, 5.0),
+    "SOT-23-8": (4.0, 3.0), "0603": (1.6, 0.8),
+    "0805": (2.0, 1.25), "HC-49S-SMD": (6.0, 4.0),
+}
+_PLACEMENT_CLEARANCE_MM = 0.5
 
 
 @dataclass
@@ -36,6 +51,7 @@ class PlacementRegion:
     y_mm: float
     width_mm: float
     height_mm: float
+    side: str = "top"
 
 
 @dataclass
@@ -56,6 +72,21 @@ class SynthesizedDesign:
     bom: list[dict[str, object]]
     choices: list[SolverChoice] = field(default_factory=list)
     notes: list[str] = field(default_factory=list)
+
+
+@dataclass
+class LiveEdaVerificationResult:
+    passed: bool
+    delivered: bool
+    status: str
+    error_code: str | None
+    reasons: list[str]
+    checks: dict[str, bool]
+    bom_summary: dict[str, Any]
+    netlist_summary: dict[str, Any]
+
+    def to_dict(self) -> dict[str, Any]:
+        return asdict(self)
 
 
 class BoardSynthesizer:
@@ -89,19 +120,23 @@ class BoardSynthesizer:
         ]
         self._active_modules = modules
         placement = PlacementContract(req.board_width_mm, req.board_height_mm)
-        # Four module bands on the left and a full-height decoupling strip on
-        # the right. The rectangles are disjoint, including their boundaries.
-        usable = req.board_height_mm
-        heights = [usable * h for h in (0.16, 0.16, 0.22, 0.46)]
-        y = 0.0
-        for module, height in zip(modules[:4], heights):
-            width = req.board_width_mm * 0.80
-            placement.regions.append(PlacementRegion(module.module_id, 0.0, y, width, height))
-            y += height
-        placement.regions.append(PlacementRegion(
-            modules[4].module_id, req.board_width_mm * 0.80, 0.0,
-            req.board_width_mm * 0.20, req.board_height_mm,
-        ))
+        width, height = req.board_width_mm, req.board_height_mm
+        # Keep connectors and the MCU in separate routing bands. Decoupling
+        # uses the opposite side underneath its target supply pins.
+        m1_height = height * 0.22
+        # Smaller boards still need room for the regulator and MCU courtyards.
+        m2_height = max(height * 0.16, 7.0)
+        m3_height = max(height * 0.22, 9.0)
+        m4_height = height - m1_height - m2_height - m3_height
+        placement.regions = [
+            PlacementRegion(modules[0].module_id, 0.0, 0.0, width * 0.40, m1_height),
+            PlacementRegion(modules[1].module_id, width * 0.40, 0.0, width * 0.60, m2_height),
+            PlacementRegion(modules[2].module_id, width * 0.40, m2_height,
+                            width * 0.60, m3_height),
+            PlacementRegion(modules[3].module_id, 0.0, m1_height,
+                            width * 0.40, m4_height),
+            PlacementRegion(modules[4].module_id, 0.0, 0.0, width, height, side="bottom"),
+        ]
 
         choices: list[SolverChoice] = []
         choices.extend(self._module_typec(modules[0]))
@@ -110,29 +145,17 @@ class BoardSynthesizer:
         choices.extend(self._module_interfaces(modules[3], req))
         choices.extend(self._module_decoupling(modules[4]))
 
-        # Place every part deterministically inside its module band.  Interface
-        # ICs sit next to the decoupling strip, making the 3 mm rule explicit.
-        for module in modules:
-            region = next(r for r in placement.regions if r.module_id == module.module_id)
-            refs = module.refdes
-            columns = max(1, min(5, len(refs)))
-            for index, refdes in enumerate(refs):
-                row, col = divmod(index, columns)
-                x = region.x_mm + min(region.width_mm - 1.0, 1.0 + col * 2.0)
-                if refdes in {"U2_REG", "U3_MCU", "U4_SENS", "U5_485"}:
-                    x = region.x_mm + max(0.8, region.width_mm - 2.0)
-                yy = region.y_mm + min(region.height_mm - 0.8, 0.8 + row * 1.8)
-                self._positions[refdes] = (
-                    min(req.board_width_mm - 0.8, max(0.8, x)),
-                    min(req.board_height_mm - 0.8, max(0.8, yy)),
-                )
+        self._place_top_level(placement)
         self._place_decoupling(placement)
+        self._validate_placement(placement)
         for refdes in sorted(self._positions):
             x, yy = self._positions[refdes]
             module_id = next(m.module_id for m in modules if refdes in m.refdes)
             placement.placements.append({
                 "refdes": refdes, "x_mm": round(x, 3), "y_mm": round(yy, 3),
-                "rotation_deg": 0.0, "side": "top", "region_id": module_id,
+                "rotation_deg": 0.0,
+                "side": "bottom" if refdes.startswith("C_DEC_") else "top",
+                "region_id": module_id,
             })
 
         self._connect_all_unassigned()
@@ -250,19 +273,20 @@ class BoardSynthesizer:
         req = self._request
         self._add("J1", "usb_c", req, lcsc="C165948")
         self._add("U1_ESD", "esd", req, lcsc="C7519")
-        self._add("D1", "diode", req, lcsc="C85097")
+        self._add("D1", "diode", req, lcsc="C2943878")
         self._add("R_CC1", "resistor", req, value="5.1k")
         self._add("R_CC2", "resistor", req, value="5.1k")
         self._connect_part("J1", {
-            "A1": "GND", "A4": "GND", "A9": "VBUS_5V", "A12": "GND",
-            "B1": "GND", "B4": "GND", "B9": "VBUS_5V", "B12": "GND",
-            "SHIELD": "GND", "A5": "USB_CC1", "B5": "USB_CC2",
+            "A1B12": "GND", "B1A12": "GND",
+            "A4B9": "VBUS_5V", "B4A9": "VBUS_5V",
+            "A5": "USB_CC1", "B5": "USB_CC2",
             "A6": "USB_DP", "B6": "USB_DP", "A7": "USB_DM", "B7": "USB_DM",
+
         })
         self._connect_part("U1_ESD", {"1": "USB_DM", "2": "GND", "3": "USB_DP",
                                       "4": "USB_DP", "5": "GND", "6": "USB_DM"})
         # Series input Schottky, cathode toward the regulator rail.
-        self._connect_part("D1", {"1": "VBUS_5V", "2": "VIN_PROTECTED"})
+        self._connect_part("D1", {"2": "VBUS_5V", "1": "VIN_PROTECTED"})
         for cc, resistor in (("USB_CC1", "R_CC1"), ("USB_CC2", "R_CC2")):
             self._connect_part(resistor, {"1": cc, "2": "GND"})
         module.refdes = ["J1", "U1_ESD", "D1", "R_CC1", "R_CC2"]
@@ -288,9 +312,9 @@ class BoardSynthesizer:
             for pad in vout_pads:
                 self._connect("U2_REG", pad, "VCC_3V3")
             for pad, role in roles.items():
-                if role.startswith("GND"):
+                if role.startswith("GND") or role == "VSS":
                     self._connect("U2_REG", pad, "GND")
-                elif role == "EN":
+                elif role in {"EN", "CE"}:
                     self._connect("U2_REG", pad, "VIN_PROTECTED")
             self._connect_part("C_IN", {"1": "VIN_PROTECTED", "2": "GND"})
             self._connect_part("C_OUT", {"1": "VCC_3V3", "2": "GND"})
@@ -326,7 +350,7 @@ class BoardSynthesizer:
             )
         self._parts["U3_MCU"] = selected
         self._add("R_NRST", "resistor", req, value="10k")
-        self._add("J_SWD", "header", req, lcsc="C116011")
+        self._add("J_SWD", "header", req, lcsc="C54620387")
         module.refdes = ["U3_MCU", "R_NRST", "J_SWD"]
         if mcu_name != "ESP32-C3FN4":
             self._add("Y1", "crystal", req, value="8MHz")
@@ -336,13 +360,25 @@ class BoardSynthesizer:
             self._connect_part("Y1", {"1": "XTAL_1", "2": "XTAL_2"})
             self._connect_part("C_X1", {"1": "XTAL_1", "2": "GND"})
             self._connect_part("C_X2", {"1": "XTAL_2", "2": "GND"})
+        role_nets = {
+            "OSC_IN/PD0": "XTAL_1", "OSC_OUT/PD1": "XTAL_2",
+            "PA9": "UART1_TX", "PA10": "UART1_RX",
+            "PA11/USB1DM": "USB_DM", "PA12/USB1DP": "USB_DP",
+            "PA13/SWDIO": "SWDIO", "PA14/SWCLK": "SWCLK",
+            "PB6": "I2C1_SCL", "PB7": "I2C1_SDA",
+            "PA2/ADC2": "RS485_TX", "PA3/ADC3": "RS485_RX",
+            "PA4/ADC4/DAC0": "RS485_DE", "BOOT0": "GND",
+            "VBAT": "VCC_3V3", "VSSA": "GND",
+            "VDD_VIO_1": "VCC_3V3", "VDD_2": "VCC_3V3", "VDD_VIO_3": "VCC_3V3",
+            "VDDA": "VCC_3V3", "VSS_1": "GND", "VSS_2": "GND", "VSS_3": "GND",
+        }
         for pad, role in selected.pinout.items():
-            if role.startswith("VSS") or role in {"GND"}:
+            if role.startswith("VSS") or role == "GND":
                 net = "GND"
             elif role.startswith("VDD") or role in {"VDDA", "3V3", "0VDD"}:
                 net = "VCC_3V3"
             else:
-                net = role
+                net = role_nets.get(role, role)
             self._connect("U3_MCU", pad, net)
         self._connect_part("R_NRST", {"1": "VCC_3V3", "2": "NRST"})
         if mcu_name == "ESP32-C3FN4":
@@ -355,18 +391,20 @@ class BoardSynthesizer:
     def _module_interfaces(self, module: ModuleContract, req: BoardDesignRequest) -> list[SolverChoice]:
         choices: list[SolverChoice] = []
         if "i2c" in req.interfaces:
-            self._add("U4_SENS", "sensor_i2c", req, lcsc="C78772")
+            self._add("U4_SENS", "sensor_i2c", req, lcsc="C77361")
             self._add("R_SCL", "resistor", req, value="4.7k")
             self._add("R_SDA", "resistor", req, value="4.7k")
             self._add("C_SENS", "capacitor", req, value="100nF")
             module.refdes.extend(["U4_SENS", "R_SCL", "R_SDA", "C_SENS"])
-            self._connect_part("U4_SENS", {"1": "I2C1_SDA", "2": "GND", "3": "I2C_ALERT",
-                                            "4": "GND", "5": "VCC_3V3", "6": "I2C1_SCL"})
+            self._connect_part("U4_SENS", {
+                "1": "I2C1_SDA", "2": "GND", "3": "I2C_ALERT", "4": "I2C1_SCL",
+                "5": "VCC_3V3", "6": "VCC_3V3", "7": "GND", "8": "GND", "9": "GND",
+            })
             self._connect_part("R_SCL", {"1": "VCC_3V3", "2": "I2C1_SCL"})
             self._connect_part("R_SDA", {"1": "VCC_3V3", "2": "I2C1_SDA"})
             self._connect_part("C_SENS", {"1": "VCC_3V3", "2": "GND"})
         if "uart" in req.interfaces:
-            self._add("J_UART", "uart_iface", req, lcsc="C233101")
+            self._add("J_UART", "header", req, lcsc="C54620387")
             self._add("R_TX", "resistor", req, value="33")
             self._add("R_RX", "resistor", req, value="33")
             module.refdes.extend(["J_UART", "R_TX", "R_RX"])
@@ -407,30 +445,104 @@ class BoardSynthesizer:
         ]})
         return []
 
+    def _place_top_level(self, placement: PlacementContract) -> None:
+        # Normalized anchors leave routing channels between all large parts
+        # instead of packing courtyard envelopes onto a 2 mm grid.
+        cc_resistor_y = max(0.19666666666666666, 8.1 / placement.board_height_mm)
+        anchors = {
+            "J1": (0.10, max(0.06333333333333334, 3.8 / placement.board_height_mm)),
+            "U1_ESD": (0.25, 0.14166666666666666), "D1": (0.35, 0.14166666666666666),
+            "R_CC1": (0.25, cc_resistor_y), "R_CC2": (0.35, cc_resistor_y),
+            "U2_REG": (0.48, 0.50), "C_IN": (0.60, 0.20), "C_OUT": (0.60, 0.80),
+            "L1": (0.72, 0.50), "R_FB_TOP": (0.84, 0.50), "R_FB_BOT": (0.92, 0.50),
+            "U3_MCU": (0.76, 0.50), "R_NRST": (0.62, 0.25), "J_SWD": (0.52, 0.72),
+            "Y1": (0.92, 0.25), "C_X1": (0.90, 0.80), "C_X2": (0.98, 0.80),
+            "U4_SENS": (0.20, 0.20), "R_SCL": (0.04, 0.10), "R_SDA": (0.04, 0.30),
+            "C_SENS": (0.20, 0.50), "J_UART": (0.12, 0.80),
+            "R_TX": (0.04, 0.50), "R_RX": (0.28, 0.90),
+            "U5_485": (0.32, 0.22), "R_TERM": (0.32, 0.50),
+            "D_485": (0.32, 0.68), "C_485": (0.36, 0.86),
+        }
+        for module in self._modules[:4]:
+            region = next(r for r in placement.regions if r.module_id == module.module_id)
+            for refdes in module.refdes:
+                x, y = anchors[refdes]
+                self._positions[refdes] = (
+                    x * placement.board_width_mm,
+                    y * placement.board_height_mm if module is self._modules[0]
+                    else region.y_mm + y * region.height_mm,
+                )
+
     def _place_decoupling(self, placement: PlacementContract) -> None:
         targets = self._modules[4].constraints["targets"]
-        for index, target in enumerate(targets, 1):
-            ref = f"C_DEC_{index:02d}"
-            target_ref = str(target["target_refdes"])
-            if target_ref not in self._positions:
-                continue
+        grouped: dict[str, list[dict[str, object]]] = {}
+        for target in targets:
+            grouped.setdefault(str(target["target_refdes"]), []).append(target)
+        # Bottom-side placement keeps the 9 x 9 mm MCU courtyard clear while
+        # putting every capacitor within 3 mm of its target center.
+        index = 0
+        for target_ref, target_pads in grouped.items():
+            quadrants = [(-2.0, -2.0), (2.0, -2.0),
+                         (-2.0, 2.0), (2.0, 2.0)]
+            extra_slots = [(0.0, 2.8), (0.0, -2.8), (2.8, 0.0), (-2.8, 0.0)]
+            slots = quadrants.copy()
+            for dx, dy in extra_slots:
+                if all(abs(dx - sx) >= 2.1 or abs(dy - sy) >= 1.3
+                       for sx, sy in slots):
+                    slots.append((dx, dy))
             tx, ty = self._positions[target_ref]
-            cy = ty + (index % 3 - 1) * 1.0
-            dx = math.sqrt(max(0.0, 9.0 - (cy - ty) ** 2))
-            cx = max(self._request.board_width_mm * 0.80 + 0.8, tx + dx)
-            self._positions[ref] = (
-                min(self._request.board_width_mm - 0.8, max(0.8, cx)),
-                min(self._request.board_height_mm - 0.8, max(0.8, cy)),
-            )
-            cx, cy = self._positions[ref]
-            distance = math.hypot(cx - tx, cy - ty)
-            if distance > 3.0 + 1e-9:
-                raise SafetyConstraintError(f"{ref} cannot meet the 3 mm decoupling rule")
-            placement.decoupling_constraints.append({
-                "capacitor": ref, "target_refdes": target_ref,
-                "target_pad": target["target_pad"], "distance_mm": round(distance, 3),
-                "max_distance_mm": 3.0, "passed": True,
-            })
+            offsets = [(0.0, 0.0)] if len(target_pads) == 1 else slots
+            if len(target_pads) > len(offsets):
+                raise SafetyConstraintError(f"too many supply pins to decouple {target_ref}")
+            for target, (dx, dy) in zip(target_pads, offsets):
+                index += 1
+                refdes = f"C_DEC_{index:02d}"
+                cx, cy = tx + dx, ty + dy
+                distance = math.hypot(cx - tx, cy - ty)
+                if distance > 3.0 + 1e-9:
+                    raise SafetyConstraintError(f"{refdes} cannot meet the 3 mm decoupling rule")
+                self._positions[refdes] = (cx, cy)
+                placement.decoupling_constraints.append({
+                    "capacitor": refdes, "target_refdes": target_ref,
+                    "target_pad": target["target_pad"], "distance_mm": round(distance, 3),
+                    "max_distance_mm": 3.0, "passed": True,
+                })
+
+    def _validate_placement(self, placement: PlacementContract) -> None:
+        regions = {region.module_id: region for region in placement.regions}
+        envelopes = {}
+        for refdes, (x, y) in self._positions.items():
+            width, height = _COURTYARD_SIZES_MM[self._parts[refdes].package]
+            side = "bottom" if refdes.startswith("C_DEC_") else "top"
+            envelopes[refdes] = (x, y, width, height, side)
+            region = regions[next(
+                module.module_id for module in self._modules if refdes in module.refdes
+            )]
+            if (x - width / 2 < -1e-9 or y - height / 2 < -1e-9
+                    or x + width / 2 > placement.board_width_mm + 1e-9
+                    or y + height / 2 > placement.board_height_mm + 1e-9
+                    or x - width / 2 < region.x_mm - 1e-9
+                    or y - height / 2 < region.y_mm - 1e-9
+                    or x + width / 2 > region.x_mm + region.width_mm + 1e-9
+                    or y + height / 2 > region.y_mm + region.height_mm + 1e-9):
+                raise SafetyConstraintError(
+                    f"board is too small for the courtyard clearance of {refdes}"
+                )
+        refs = sorted(envelopes)
+        for index, first in enumerate(refs):
+            x1, y1, w1, h1, side1 = envelopes[first]
+            for second in refs[index + 1:]:
+                x2, y2, w2, h2, side2 = envelopes[second]
+                if side1 != side2:
+                    continue
+                gap_x = abs(x1 - x2) - (w1 + w2) / 2
+                gap_y = abs(y1 - y2) - (h1 + h2) / 2
+                if (gap_x < _PLACEMENT_CLEARANCE_MM - 1e-9
+                        and gap_y < _PLACEMENT_CLEARANCE_MM - 1e-9):
+                    raise SafetyConstraintError(
+                        f"courtyard clearance between {first} and {second} is below "
+                        f"{_PLACEMENT_CLEARANCE_MM:g} mm; increase the board size"
+                    )
 
     @property
     def _request(self) -> BoardDesignRequest:
@@ -449,7 +561,7 @@ def _placement_dict(placement: PlacementContract) -> dict[str, object]:
         "board_height_mm": placement.board_height_mm,
         "regions": [
             {"module_id": r.module_id, "x_mm": r.x_mm, "y_mm": r.y_mm,
-             "width_mm": r.width_mm, "height_mm": r.height_mm}
+             "width_mm": r.width_mm, "height_mm": r.height_mm, "side": r.side}
             for r in placement.regions
         ],
         "placements": placement.placements,
@@ -502,6 +614,7 @@ def export_bundle(
         "format": "circuitguard-lceda-pro-manifest", "schema_version": "1.0",
         "project_name": design.request.project_name,
         "status": "metadata_only" if eda_exporter is None else "delegated",
+        "delivered": False,
         "circuit_ir": paths["circuit_ir"].name,
         "placement_contract": paths["placement_contract"].name,
         "bom": paths["bom"].name, "cpl": paths["cpl"].name,
@@ -509,7 +622,8 @@ def export_bundle(
         "notes": design.notes,
     })
     _write_json(paths["export_summary"], {
-        "status": "metadata_only", "component_count": len(design.bom),
+        "status": "metadata_only", "delivered": False,
+        "component_count": len(design.bom),
         "gerber_files": [], "drill_files": [],
         "note": "Attach eda_exporter for real LCEDA Pro .eprj3 and fabrication outputs.",
     })
@@ -517,3 +631,286 @@ def export_bundle(
         extra = eda_exporter(design, output_dir) or {}
         paths.update({key: Path(path) for key, path in extra.items()})
     return paths
+
+
+def _alnum_upper(value: object) -> str:
+    return re.sub(r"[^A-Z0-9]", "", str(value or "").upper())
+
+
+def _row_text(row: dict[str, Any], *names: str) -> str:
+    normalized = {_alnum_upper(key): value for key, value in row.items()}
+    for name in names:
+        value = normalized.get(_alnum_upper(name))
+        if value is not None:
+            return str(value).strip()
+    return ""
+
+
+def _report_path(value: object, report_path: Path | None, output_dir: Path | None) -> Path:
+    path = Path(str(value))
+    if path.is_absolute():
+        return path
+    base = output_dir or (report_path.parent if report_path else Path.cwd())
+    return base / path
+
+
+def _csv_rows(path: Path) -> list[list[str]]:
+    raw = path.read_bytes()
+    if raw.startswith((b"\xff\xfe", b"\xfe\xff")):
+        text = raw.decode("utf-16")
+    else:
+        text = raw.decode("utf-8-sig")
+    if not text.strip():
+        return []
+    try:
+        delimiter = csv.Sniffer().sniff(text[:8192], delimiters=",\t").delimiter
+    except csv.Error:
+        first_line = next((line for line in text.splitlines() if line.strip()), "")
+        delimiter = "\t" if first_line.count("\t") > first_line.count(",") else ","
+    return [row for row in csv.reader(io.StringIO(text, newline=""), delimiter=delimiter)
+            if any(cell.strip() for cell in row)]
+
+
+def _bom_rows_from_csv(path: Path) -> list[dict[str, str]]:
+    rows = _csv_rows(path)
+    if not rows:
+        return []
+    headers = [_alnum_upper(name) for name in rows[0]]
+    aliases = {
+        "refdes": ("REFDES", "DESIGNATOR", "DESIGNATORS", "REFERENCE", "REFERENCES"),
+        "mpn": ("MPN", "MANUFACTURERPART", "MANUFACTURERPARTNUMBER"),
+        "lcsc_part": ("LCSCPART", "LCSCPARTNUMBER", "SUPPLIERPART"),
+        "value": ("VALUE", "COMMENT"),
+        "description": ("DESCRIPTION",),
+    }
+    columns = {}
+    for field_name, names in aliases.items():
+        columns[field_name] = next((headers.index(name) for name in names if name in headers), None)
+    result = []
+    for values in rows[1:]:
+        row = {
+            field_name: (values[index].strip() if index is not None and index < len(values) else "")
+            for field_name, index in columns.items()
+        }
+        for refdes in re.split(r"[,;\s]+", row["refdes"]):
+            if refdes:
+                result.append({**row, "refdes": refdes})
+    return result
+
+
+def _passive_mpn_matches(expected: dict[str, Any], exported: dict[str, Any]) -> bool:
+    expected_mpn = _alnum_upper(expected.get("mpn"))
+    exported_mpn = _alnum_upper(exported.get("mpn"))
+    if expected_mpn and expected_mpn == exported_mpn:
+        return True
+
+    def core(row: dict[str, Any], mpn: str) -> str:
+        for package in (_alnum_upper(row.get("package")), _alnum_upper(row.get("footprint"))):
+            if len(package) >= 3 and mpn.endswith(package):
+                mpn = mpn[:-len(package)]
+                break
+        return re.sub(r"(?:TR|TAPE|REEL|8D|7D|13D)$", "", mpn)
+
+    return bool(expected_mpn and exported_mpn
+                and core(expected, expected_mpn) == core(exported, exported_mpn))
+
+
+def _bom_identity_matches(expected: dict[str, Any], exported: dict[str, Any]) -> bool:
+    if _alnum_upper(expected.get("mpn")) == _alnum_upper(exported.get("mpn")) and expected.get("mpn"):
+        return True
+    if (_alnum_upper(expected.get("lcsc_part")) == _alnum_upper(exported.get("lcsc_part"))
+            and expected.get("lcsc_part")):
+        return True
+    refdes = str(expected.get("refdes", "")).upper()
+    expected_mpn = _alnum_upper(expected.get("mpn"))
+    exported_mpn = _alnum_upper(exported.get("mpn"))
+    if (expected_mpn.startswith("SHT30DISB") and exported_mpn.startswith(expected_mpn)
+            and (not expected.get("lcsc_part") or not exported.get("lcsc_part")
+                 or _alnum_upper(expected.get("lcsc_part")) == _alnum_upper(exported.get("lcsc_part")))):
+        return True
+    if refdes in {"J_SWD", "J_UART"}:
+        header_text = " ".join(str(exported.get(key, "")) for key in
+                               ("value", "mpn", "description", "package", "footprint")).upper()
+        return "2.54" in header_text
+    if refdes.startswith(("R", "C", "L")) and _passive_mpn_matches(expected, exported):
+        return _alnum_upper(expected.get("value")) == _alnum_upper(exported.get("value"))
+    return False
+
+
+def _normalized_net_pads(rows: object) -> dict[str, set[tuple[str, str]]]:
+    grouped: dict[str, set[tuple[str, str]]] = {}
+    if not isinstance(rows, list):
+        return grouped
+    for row in rows:
+        if not isinstance(row, dict):
+            continue
+        refdes = _row_text(row, "refdes", "designator")
+        pad = _row_text(row, "pad_number", "pad", "pin").upper()
+        net = _row_text(row, "net", "net_name")
+        if refdes and pad and net:
+            grouped.setdefault(net, set()).add((refdes.upper(), pad))
+    return grouped
+
+
+def verify_live_eda_delivery(
+    design: SynthesizedDesign,
+    report: dict[str, Any] | str | Path,
+    *,
+    output_dir: Path | None = None,
+) -> LiveEdaVerificationResult:
+    """Verify physical artifacts, DRC/reopen evidence, and design semantics."""
+
+    report_path = Path(report) if isinstance(report, (str, Path)) else None
+    reasons: list[str] = []
+    try:
+        data = json.loads(report_path.read_text(encoding="utf-8")) if report_path else report
+        if not isinstance(data, dict):
+            raise ValueError("live export report must be a JSON object")
+    except (OSError, UnicodeError, ValueError, json.JSONDecodeError) as exc:
+        data = {}
+        reasons.append(f"live export report is unreadable: {exc}")
+    report_data: dict[str, Any] = data
+
+    artifact_errors: list[str] = []
+    for key in ("eprj3_path", "gerber_path", "bom_path", "cpl_path"):
+        value = report_data.get(key)
+        if not value:
+            artifact_errors.append(f"{key} is missing")
+            continue
+        path = _report_path(value, report_path, output_dir)
+        try:
+            if not path.is_file() or path.stat().st_size <= 0:
+                artifact_errors.append(f"{key} is missing or empty: {path}")
+                continue
+            if key == "gerber_path" and path.suffix.lower() == ".zip":
+                with zipfile.ZipFile(path) as archive:
+                    if not archive.namelist():
+                        artifact_errors.append(f"gerber archive is empty: {path}")
+            elif key in {"bom_path", "cpl_path"}:
+                if len(_csv_rows(path)) < 2:
+                    artifact_errors.append(f"{key} has no data rows: {path}")
+        except (OSError, UnicodeError, csv.Error, zipfile.BadZipFile) as exc:
+            artifact_errors.append(f"{key} is invalid: {exc}")
+
+    drc_errors: list[str] = []
+    try:
+        sch_error_count = int(report_data.get("sch_drc_errors", 0))
+    except (TypeError, ValueError):
+        sch_error_count = -1
+    if (not bool(report_data.get("sch_drc_passed")) or sch_error_count != 0
+            or not bool(report_data.get("pcb_drc_passed"))):
+        drc_errors.append("schematic and PCB DRC must pass with zero schematic errors")
+
+    reopen_errors: list[str] = []
+    try:
+        reopen_runs = int(report_data.get("cold_reopen_runs", 0))
+    except (TypeError, ValueError):
+        reopen_runs = 0
+    if reopen_runs < 1 or not bool(report_data.get("cold_reopen_deterministic")):
+        reopen_errors.append("at least one deterministic cold reopen is required")
+
+    semantic_errors: list[str] = []
+    exported_bom = report_data.get("exported_bom_rows")
+    if exported_bom is None and report_data.get("bom_path"):
+        try:
+            exported_bom = _bom_rows_from_csv(
+                _report_path(report_data["bom_path"], report_path, output_dir)
+            )
+        except (OSError, UnicodeError, csv.Error):
+            exported_bom = []
+    exported_bom = exported_bom if isinstance(exported_bom, list) else []
+    expected_by_ref = {str(row["refdes"]).upper(): row for row in design.bom}
+    exported_by_ref = {
+        _row_text(row, "refdes", "designator").upper(): row
+        for row in exported_bom if isinstance(row, dict) and _row_text(row, "refdes", "designator")
+    }
+    missing_refdes = sorted(set(expected_by_ref) - set(exported_by_ref))
+    unexpected_refdes = sorted(set(exported_by_ref) - set(expected_by_ref))
+    if not exported_bom:
+        semantic_errors.append("exported BOM is empty")
+    if missing_refdes:
+        semantic_errors.append(f"BOM is missing refdes: {', '.join(missing_refdes)}")
+    if unexpected_refdes:
+        semantic_errors.append(f"BOM has unexpected refdes: {', '.join(unexpected_refdes)}")
+    for refdes in sorted(set(expected_by_ref) & set(exported_by_ref)):
+        if not _bom_identity_matches(expected_by_ref[refdes], exported_by_ref[refdes]):
+            semantic_errors.append(f"BOM identity mismatch for {refdes}")
+
+    expected_nets: dict[str, set[tuple[str, str]]] = {}
+    for row in design.circuit_ir.get("pin_connections", []):
+        net = str(row["net"])
+        if net.upper().startswith("NC_"):
+            continue
+        expected_nets.setdefault(net, set()).add(
+            (str(row["refdes"]).upper(), str(row["pad_number"]).strip().upper())
+        )
+    expected_multi = {net: pads for net, pads in expected_nets.items() if len(pads) >= 2}
+    exported_nets = _normalized_net_pads(report_data.get("exported_netlist_rows"))
+    if not exported_nets:
+        semantic_errors.append("exported netlist is empty")
+    exported_by_name = {_alnum_upper(net): (net, pads) for net, pads in exported_nets.items()}
+    matched_nets: dict[str, str] = {}
+    for net, pads in sorted(expected_multi.items()):
+        candidates = [name for name, exported_pads in exported_nets.items() if pads <= exported_pads]
+        if not candidates:
+            semantic_errors.append(f"netlist pins for {net} are disconnected or split")
+            continue
+        matched_nets[net] = candidates[0]
+    if len(set(matched_nets.values())) != len(matched_nets):
+        for exported in sorted(set(matched_nets.values())):
+            nets = sorted(net for net, name in matched_nets.items() if name == exported)
+            if len(nets) > 1:
+                semantic_errors.append(f"distinct nets collapsed into {exported}: {', '.join(nets)}")
+    for net in design.circuit_ir.get("locked_nets", []):
+        named = exported_by_name.get(_alnum_upper(net))
+        if named is None and net in matched_nets:
+            exported_name = matched_nets[net]
+            named = (exported_name, exported_nets[exported_name])
+        expected = expected_nets.get(net, set())
+        if not named:
+            semantic_errors.append(f"locked net {net} is missing from the exported netlist")
+            continue
+        if not expected <= named[1]:
+            semantic_errors.append(f"locked net {net} has disconnected or split pins")
+        other_pads = set().union(*(
+            pads for other_net, pads in expected_nets.items() if other_net != net
+        )) & named[1]
+        if other_pads:
+            semantic_errors.append(f"locked net {net} is shorted to pins from another net")
+
+    checks = {
+        "artifacts": not artifact_errors,
+        "drc": not drc_errors,
+        "cold_reopen": not reopen_errors,
+        "semantic": not semantic_errors,
+    }
+    reasons.extend(artifact_errors)
+    reasons.extend(drc_errors)
+    reasons.extend(reopen_errors)
+    reasons.extend(semantic_errors)
+    passed = all(checks.values())
+    error_code = None
+    for check, code in (("artifacts", "ARTIFACT_INVALID"), ("drc", "DRC_FAILED"),
+                        ("cold_reopen", "COLD_REOPEN_FAILED"), ("semantic", "DESIGN_MISMATCH")):
+        if not checks[check]:
+            error_code = code
+            break
+    return LiveEdaVerificationResult(
+        passed=passed,
+        delivered=passed,
+        status="live_eda_delivered" if passed else str(error_code),
+        error_code=error_code,
+        reasons=reasons,
+        checks=checks,
+        bom_summary={
+            "expected_count": len(expected_by_ref),
+            "exported_count": len(exported_by_ref),
+            "missing_refdes": missing_refdes,
+            "unexpected_refdes": unexpected_refdes,
+        },
+        netlist_summary={
+            "expected_multi_pin_nets": len(expected_multi),
+            "exported_nets": len(exported_nets),
+            "matched_expected_nets": len(matched_nets),
+        },
+    )

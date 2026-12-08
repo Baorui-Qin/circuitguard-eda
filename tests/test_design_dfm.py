@@ -13,6 +13,7 @@ import os
 from pathlib import Path
 import subprocess
 import sys
+import zipfile
 
 # Keep importing the example runners from leaving bytecode in examples/cases.
 sys.dont_write_bytecode = True
@@ -40,9 +41,15 @@ from circuitguard.design_modules import (
     SafetyConstraintError,
     build_power_spice_netlist,
     export_bundle,
+    verify_live_eda_delivery,
     verify_power_rail,
 )
 from circuitguard.design_modules import power_verify
+from circuitguard.design_modules.synthesizer import (
+    _COURTYARD_SIZES_MM,
+    _bom_rows_from_csv,
+    _csv_rows,
+)
 from circuitguard.dfm import (
     DFM_BOM_EXTENDED_PART,
     DFM_COMPONENT_CLEARANCE,
@@ -149,6 +156,8 @@ def _assert_synthesis_invariants(design):
         assert region.y_mm + region.height_mm <= req.board_height_mm + 1e-9
     for i, first in enumerate(regions):
         for second in regions[i + 1:]:
+            if first.side != second.side:
+                continue
             overlap_x = min(first.x_mm + first.width_mm, second.x_mm + second.width_mm) - max(
                 first.x_mm, second.x_mm
             )
@@ -165,6 +174,21 @@ def _assert_synthesis_invariants(design):
         region = next(r for r in regions if r.module_id == row["region_id"])
         assert region.x_mm <= row["x_mm"] <= region.x_mm + region.width_mm
         assert region.y_mm <= row["y_mm"] <= region.y_mm + region.height_mm
+        assert row["side"] == region.side
+
+    envelopes = {
+        ref: (row["x_mm"], row["y_mm"], *_COURTYARD_SIZES_MM[by_ref[ref]["package"]], row["side"])
+        for ref, row in positions.items()
+    }
+    for index, first in enumerate(sorted(envelopes)):
+        x1, y1, w1, h1, side1 = envelopes[first]
+        for second in sorted(envelopes)[index + 1:]:
+            x2, y2, w2, h2, side2 = envelopes[second]
+            if side1 != side2:
+                continue
+            gap_x = abs(x1 - x2) - (w1 + w2) / 2
+            gap_y = abs(y1 - y2) - (h1 + h2) / 2
+            assert gap_x >= 0.5 - 1e-9 or gap_y >= 0.5 - 1e-9
 
     constraints = design.placement_contract.decoupling_constraints
     supply_pins = {
@@ -175,6 +199,8 @@ def _assert_synthesis_invariants(design):
     }
     assert {(row["target_refdes"], row["target_pad"]) for row in constraints} == supply_pins
     assert len(constraints) == len(supply_pins)
+    assert all(positions[f"C_DEC_{index:02d}"]["side"] == "bottom"
+               for index in range(1, len(constraints) + 1))
     for row in constraints:
         assert row["passed"] is True
         assert row["max_distance_mm"] == 3.0
@@ -186,6 +212,152 @@ def _assert_synthesis_invariants(design):
         assert measured == pytest.approx(row["distance_mm"], abs=0.001)
         assert (row["capacitor"], "1") in pads["VCC_3V3"]
         assert (row["capacitor"], "2") in pads["GND"]
+
+
+def test_synthesis_uses_verified_lcsc_catalog_entries():
+    design = BoardSynthesizer().synthesize(BoardDesignRequest(
+        mcu="CH32V203C8T6", interfaces=["i2c", "uart"],
+    ))
+    components = {row["refdes"]: row for row in design.circuit_ir["components"]}
+    expected = {
+        "D1": ("C2943878", "B5819W", "SOD-123", "EXTENDED"),
+        "U3_MCU": ("C3001172", "CH32V203C8T6", "LQFP-48", "BASIC"),
+        "U4_SENS": ("C77361", "SHT30-DIS-B", "DFN-8", "EXTENDED"),
+        "J_UART": ("C54620387", "HMT-2.54-1*4PM", "HDR-1x4-2.54mm", "BASIC"),
+        "J_SWD": ("C54620387", "HMT-2.54-1*4PM", "HDR-1x4-2.54mm", "BASIC"),
+    }
+    for refdes, values in expected.items():
+        component = components[refdes]
+        assert (component["lcsc_part"], component["mpn"], component["package"],
+                component["part_tier"]) == values
+        part = PARTS_BY_LCSC[component["lcsc_part"]]
+        assert (part.mpn, part.package, part.part_tier) == values[1:]
+
+
+def test_catalog_matches_lceda_symbol_pinouts():
+    assert PARTS_BY_LCSC["C165948"].pinout == {
+        "A1B12": "GND", "A4B9": "VBUS", "A5": "CC1", "A6": "DP1", "A7": "DN1",
+        "A8": "SBU1", "B1A12": "GND", "B4A9": "VBUS", "B5": "CC2",
+        "B6": "DP2", "B7": "DN2", "B8": "SBU2",
+    }
+    assert PARTS_BY_LCSC["C2943878"].pinout == {"1": "K", "2": "A"}
+    assert PARTS_BY_LCSC["C82942"].pinout == {
+        "1": "VIN", "2": "VSS", "3": "CE", "4": "NC", "5": "VOUT",
+    }
+    assert PARTS_BY_LCSC["C3001172"].pinout == {
+        "1": "VBAT", "5": "OSC_IN/PD0", "6": "OSC_OUT/PD1", "7": "NRST",
+        "8": "VSSA", "9": "VDDA", "12": "PA2/ADC2", "13": "PA3/ADC3",
+        "14": "PA4/ADC4/DAC0", "23": "VSS_1", "24": "VDD_VIO_1", "25": "PB12",
+        "26": "PB13", "30": "PA9", "31": "PA10", "32": "PA11/USB1DM",
+        "33": "PA12/USB1DP", "34": "PA13/SWDIO", "35": "VSS_2", "36": "VDD_2",
+        "37": "PA14/SWCLK", "42": "PB6", "43": "PB7", "44": "BOOT0",
+        "47": "VSS_3", "48": "VDD_VIO_3",
+    }
+    assert PARTS_BY_LCSC["C115962"].pinout == {"1": "OSC1", "2": "OSC2"}
+    assert PARTS_BY_LCSC["C77361"].pinout == {
+        "1": "SDA", "2": "ADDR", "3": "ALERT", "4": "SCL", "5": "VDD",
+        "6": "nRESET", "7": "R", "8": "VSS", "9": "EPAD",
+    }
+
+
+def test_synthesis_wires_physical_symbol_pins_and_schottky_polarity():
+    design = BoardSynthesizer().synthesize(BoardDesignRequest(
+        mcu="CH32V203C8T6", interfaces=["i2c", "rs485"], max_load_a=0.35,
+    ))
+    components = {row["refdes"]: row for row in design.circuit_ir["components"]}
+    pads = _net_pads(design.circuit_ir)
+    assert components["U2_REG"]["lcsc_part"] == "C82942"
+    assert ("U2_REG", "2") in pads["GND"]
+    assert ("U2_REG", "3") in pads["VIN_PROTECTED"]
+    assert ("U2_REG", "4") in pads["NC_U2_REG_4"]
+    assert ("U2_REG", "5") in pads["VCC_3V3"]
+    assert ("D1", "2") in pads["VBUS_5V"]
+    assert ("D1", "1") in pads["VIN_PROTECTED"]
+    for pad in ("A1B12", "B1A12"):
+        assert ("J1", pad) in pads["GND"]
+    for pad in ("A4B9", "B4A9"):
+        assert ("J1", pad) in pads["VBUS_5V"]
+    assert ("J1", "A8") in pads["NC_J1_A8"]
+    assert ("J1", "B8") in pads["NC_J1_B8"]
+    expected_mcu = {
+        "1": "VCC_3V3", "5": "XTAL_1", "6": "XTAL_2", "7": "NRST", "8": "GND",
+        "9": "VCC_3V3", "12": "RS485_TX", "13": "RS485_RX", "14": "RS485_DE",
+        "23": "GND", "24": "VCC_3V3",
+        "30": "UART1_TX", "31": "UART1_RX", "32": "USB_DM", "33": "USB_DP",
+        "34": "SWDIO", "35": "GND", "36": "VCC_3V3", "37": "SWCLK",
+        "42": "I2C1_SCL", "43": "I2C1_SDA", "44": "GND", "47": "GND", "48": "VCC_3V3",
+    }
+    for pad, net in expected_mcu.items():
+        assert ("U3_MCU", pad) in pads[net]
+    assert ("U3_MCU", "25") in pads["PB12"]
+    assert ("U3_MCU", "26") in pads["PB13"]
+    assert not ({("U3_MCU", "25"), ("U3_MCU", "26")} & pads["VCC_3V3"])
+    assert not ({("U3_MCU", "25"), ("U3_MCU", "26")} & pads["GND"])
+    assert ("Y1", "1") in pads["XTAL_1"] and ("Y1", "2") in pads["XTAL_2"]
+    expected_sensor = {
+        "1": "I2C1_SDA", "2": "GND", "3": "I2C_ALERT", "4": "I2C1_SCL",
+        "5": "VCC_3V3", "6": "VCC_3V3", "7": "GND", "8": "GND", "9": "GND",
+    }
+    for pad, net in expected_sensor.items():
+        assert ("U4_SENS", pad) in pads[net]
+
+
+def test_case4_placement_clears_typec_slots_and_spaces_mcu_decoupling():
+    design = BoardSynthesizer().synthesize(BoardDesignRequest(
+        board_width_mm=80.0, board_height_mm=60.0, interfaces=["i2c", "uart"],
+    ))
+    _assert_synthesis_invariants(design)
+    positions = {row["refdes"]: row for row in design.placement_contract.placements}
+
+    expected_typec = {
+        "J1": (8.0, 3.8), "U1_ESD": (20.0, 8.5), "D1": (28.0, 8.5),
+        "R_CC1": (20.0, 11.8), "R_CC2": (28.0, 11.8),
+    }
+    for refdes, expected in expected_typec.items():
+        assert (positions[refdes]["x_mm"], positions[refdes]["y_mm"]) == expected
+    for refdes in ("U1_ESD", "D1", "R_CC1", "R_CC2"):
+        assert positions[refdes]["x_mm"] >= 18.0
+        assert positions[refdes]["y_mm"] >= 8.2
+    typec_parts = sorted(expected_typec.keys() - {"J1"})
+    for index, first in enumerate(typec_parts):
+        x1, y1 = expected_typec[first]
+        for second in typec_parts[index + 1:]:
+            x2, y2 = expected_typec[second]
+            assert max(abs(x1 - x2), abs(y1 - y2)) >= 3.3
+
+    expected_offsets = [(-2.0, -2.0), (2.0, -2.0),
+                        (-2.0, 2.0), (2.0, 2.0)]
+    mcu_caps = [row["capacitor"] for row in design.placement_contract.decoupling_constraints
+                if row["target_refdes"] == "U3_MCU"]
+    assert len(mcu_caps) == 4
+    mcu_x, mcu_y = positions["U3_MCU"]["x_mm"], positions["U3_MCU"]["y_mm"]
+    offsets = []
+    for refdes in mcu_caps:
+        dx = positions[refdes]["x_mm"] - mcu_x
+        dy = positions[refdes]["y_mm"] - mcu_y
+        offsets.append((dx, dy))
+        assert dx ** 2 + dy ** 2 == pytest.approx(8.0)
+    assert offsets == expected_offsets
+    for index, (x1, y1) in enumerate(expected_offsets):
+        for x2, y2 in expected_offsets[index + 1:]:
+            assert max(abs(x1 - x2), abs(y1 - y2)) == 4.0
+
+
+@pytest.mark.parametrize("mcu", ["STM32F103C8T6", "STM32G030C8T6"])
+def test_fifth_mcu_decoupling_cap_uses_a_clear_unused_cardinal_slot(mcu):
+    design = BoardSynthesizer().synthesize(BoardDesignRequest(mcu=mcu, interfaces=["i2c"]))
+    _assert_synthesis_invariants(design)
+    positions = {row["refdes"]: row for row in design.placement_contract.placements}
+    mcu_caps = [row["capacitor"] for row in design.placement_contract.decoupling_constraints
+                if row["target_refdes"] == "U3_MCU"]
+    assert len(mcu_caps) == 5
+    mcu_x, mcu_y = positions["U3_MCU"]["x_mm"], positions["U3_MCU"]["y_mm"]
+    offsets = [(positions[ref]["x_mm"] - mcu_x, positions[ref]["y_mm"] - mcu_y)
+               for ref in mcu_caps]
+    assert offsets[:4] == [(-2.0, -2.0), (2.0, -2.0), (-2.0, 2.0), (2.0, 2.0)]
+    assert any(offsets[4] == pytest.approx(slot)
+               for slot in [(0.0, 2.8), (0.0, -2.8), (2.8, 0.0), (-2.8, 0.0)])
+    assert len(set(offsets)) == 5
 
 
 @pytest.mark.parametrize("mcu", sorted(APPROVED_MCUS | {"ESP32-C3"}))
@@ -275,7 +447,10 @@ def test_export_bundle_writes_parseable_metadata_and_delegates(tmp_path):
     assert placement["board_width_mm"] == 50.0
     assert placement["placements"] == design.placement_contract.placements
     assert manifest["status"] == "metadata_only"
+    assert manifest["delivered"] is False
     assert manifest["format"] == "circuitguard-lceda-pro-manifest"
+    summary = json.loads(paths["export_summary"].read_text(encoding="utf-8"))
+    assert summary["status"] == "metadata_only" and summary["delivered"] is False
     with paths["bom"].open(newline="", encoding="utf-8") as stream:
         bom_rows = list(csv.DictReader(stream))
     with paths["cpl"].open(newline="", encoding="utf-8") as stream:
@@ -313,6 +488,212 @@ def test_export_bundle_accepts_exporter_returning_none(tmp_path):
     paths = export_bundle(design, tmp_path, eda_exporter=lambda d, p: calls.append((d, p)))
     assert len(calls) == 1
     assert all(path.is_file() for path in paths.values())
+
+
+def _fake_live_exporter(mode="matching"):
+    def exporter(design, output_dir):
+        output_dir = Path(output_dir)
+        project = output_dir / "board.eprj3"
+        project.write_text("fake eprj3\n", encoding="utf-8")
+        gerber = output_dir / "gerber.zip"
+        with zipfile.ZipFile(gerber, "w") as archive:
+            archive.writestr("board.gbr", "G04 fake gerber\n")
+        bom_path = output_dir / "bom_eda.csv"
+        cpl_path = output_dir / "cpl_eda.csv"
+        with bom_path.open("w", newline="", encoding="utf-8") as stream:
+            writer = csv.writer(stream)
+            writer.writerow(["refdes", "mpn", "lcsc_part", "value"])
+            writer.writerow(["U1", "LM555", "C1234", "timer"])
+        with cpl_path.open("w", newline="", encoding="utf-8") as stream:
+            writer = csv.writer(stream)
+            writer.writerow(["refdes", "mid_x_mm", "mid_y_mm"])
+            writer.writerow(["U1", 1, 1])
+
+        if mode == "matching":
+            bom_rows = deepcopy(design.bom)
+            netlist_rows = [dict(row) for row in design.circuit_ir["pin_connections"]]
+        elif mode == "wrong_board":
+            bom_rows = [
+                {"refdes": "U1", "mpn": "LM555", "lcsc_part": "C1234", "value": "timer"},
+                {"refdes": "R1", "mpn": "RC06031K", "lcsc_part": "C5678", "value": "1k"},
+                {"refdes": "D1", "mpn": "LED-RED", "lcsc_part": "C9012", "value": "red"},
+            ]
+            netlist_rows = [
+                {"refdes": "U1", "pad_number": "1", "net": "GND"},
+                {"refdes": "U1", "pad_number": "2", "net": "LED_A"},
+                {"refdes": "R1", "pad_number": "1", "net": "LED_A"},
+                {"refdes": "R1", "pad_number": "2", "net": "GND"},
+                {"refdes": "D1", "pad_number": "1", "net": "LED_A"},
+                {"refdes": "D1", "pad_number": "2", "net": "GND"},
+            ]
+        else:
+            bom_rows = []
+            netlist_rows = []
+        report = {
+            "status": "exported",
+            "delivered": True,
+            "eprj3_path": str(project),
+            "gerber_path": str(gerber),
+            "bom_path": str(bom_path),
+            "cpl_path": str(cpl_path),
+            "sch_drc_passed": True,
+            "sch_drc_errors": 0,
+            "pcb_drc_passed": True,
+            "cold_reopen_runs": 10,
+            "cold_reopen_deterministic": True,
+            "exported_bom_rows": bom_rows,
+            "exported_netlist_rows": netlist_rows,
+        }
+        report_path = output_dir / "live_export_report.json"
+        report_path.write_text(json.dumps(report, indent=2), encoding="utf-8")
+        return {
+            "eprj3": project,
+            "gerber": gerber,
+            "bom_eda": bom_path,
+            "cpl_eda": cpl_path,
+            "live_export_report": report_path,
+        }
+    return exporter
+
+
+@pytest.mark.parametrize("encoding, delimiter", [
+    ("utf-16", "\t"), ("utf-16-be", "\t"), ("utf-8-sig", "\t"), ("utf-8-sig", ","),
+])
+def test_csv_rows_and_bom_parser_accept_lceda_pro_encodings(tmp_path, encoding, delimiter):
+    bom_text = delimiter.join(["Designator", "Manufacturer Part", "Supplier Part", "Value"])
+    bom_text += "\n" + delimiter.join(["J_UART", "HMT-2.54-1*4PM", "C54620387", ""]) + "\n"
+    cpl_text = delimiter.join(["Designator", "Mid X", "Mid Y"])
+    cpl_text += "\n" + delimiter.join(["J_UART", "16", "31.2"]) + "\n"
+    bom_path = tmp_path / "bom_eda.csv"
+    cpl_path = tmp_path / "cpl_eda.csv"
+    bom_bytes = bom_text.encode(encoding)
+    cpl_bytes = cpl_text.encode(encoding)
+    if encoding == "utf-16-be":
+        bom_bytes = b"\xfe\xff" + bom_bytes
+        cpl_bytes = b"\xfe\xff" + cpl_bytes
+    bom_path.write_bytes(bom_bytes)
+    cpl_path.write_bytes(cpl_bytes)
+
+    assert _csv_rows(bom_path) == [
+        ["Designator", "Manufacturer Part", "Supplier Part", "Value"],
+        ["J_UART", "HMT-2.54-1*4PM", "C54620387", ""],
+    ]
+    assert _csv_rows(cpl_path) == [
+        ["Designator", "Mid X", "Mid Y"], ["J_UART", "16", "31.2"],
+    ]
+    assert _bom_rows_from_csv(bom_path) == [{
+        "refdes": "J_UART", "mpn": "HMT-2.54-1*4PM",
+        "lcsc_part": "C54620387", "value": "", "description": "",
+    }]
+
+
+def test_live_eda_verification_reads_utf16_tab_bom_and_cpl(tmp_path):
+    design = BoardSynthesizer().synthesize(BoardDesignRequest(interfaces=["i2c", "uart"]))
+    paths = export_bundle(design, tmp_path, eda_exporter=_fake_live_exporter())
+    bom_fields = ["Designator", "Manufacturer Part", "Supplier Part", "Value", "Comment"]
+    with paths["bom_eda"].open("w", newline="", encoding="utf-16") as stream:
+        writer = csv.writer(stream, delimiter="\t")
+        writer.writerow(bom_fields)
+        for row in design.bom:
+            writer.writerow([row["refdes"], row["mpn"], row["lcsc_part"],
+                             row["value"], row["description"]])
+    with paths["cpl_eda"].open("w", newline="", encoding="utf-16") as stream:
+        writer = csv.writer(stream, delimiter="\t")
+        writer.writerow(["Designator", "Mid X", "Mid Y", "Rotation", "Side"])
+        for row in design.placement_contract.placements:
+            writer.writerow([row["refdes"], row["x_mm"], row["y_mm"],
+                             row["rotation_deg"], row["side"]])
+    report = json.loads(paths["live_export_report"].read_text(encoding="utf-8"))
+    report["exported_bom_rows"] = None
+    paths["live_export_report"].write_text(json.dumps(report), encoding="utf-8")
+
+    result = verify_live_eda_delivery(design, paths["live_export_report"], output_dir=tmp_path)
+    assert result.passed is True and result.delivered is True
+    assert result.bom_summary["exported_count"] == len(design.bom) == 26
+
+
+@pytest.mark.parametrize("mutation", ["extra_gnd", "missing_gnd", "split_gnd", "shorted_gnd"])
+def test_live_eda_locked_nets_allow_extra_gnd_but_reject_missing_split_and_shorts(
+    tmp_path, mutation,
+):
+    design = BoardSynthesizer().synthesize(BoardDesignRequest(interfaces=["i2c", "uart"]))
+    paths = export_bundle(design, tmp_path, eda_exporter=_fake_live_exporter())
+    report = json.loads(paths["live_export_report"].read_text(encoding="utf-8"))
+    rows = report["exported_netlist_rows"]
+    if mutation == "extra_gnd":
+        rows.append({"refdes": "J1", "pad_number": "SHIELD_ALIAS", "net": "GND"})
+    elif mutation == "missing_gnd":
+        rows.remove({"refdes": "J1", "pad_number": "A1B12", "net": "GND"})
+    elif mutation == "split_gnd":
+        next(row for row in rows if row["refdes"] == "J1" and row["pad_number"] == "A1B12")["net"] = "GND_SPLIT"
+    else:
+        rows.append({"refdes": "J1", "pad_number": "A5", "net": "GND"})
+
+    result = verify_live_eda_delivery(design, report, output_dir=tmp_path)
+    if mutation == "extra_gnd":
+        assert result.passed is True and result.delivered is True
+    else:
+        assert result.passed is False and result.delivered is False
+        assert result.error_code == "DESIGN_MISMATCH"
+        assert any("locked net GND" in reason for reason in result.reasons)
+
+
+@pytest.mark.parametrize("mode", ["empty", "wrong_board"])
+def test_live_eda_verification_rejects_empty_or_wrong_board(tmp_path, mode):
+    design = BoardSynthesizer().synthesize(BoardDesignRequest(interfaces=["i2c", "uart"]))
+    paths = export_bundle(design, tmp_path, eda_exporter=_fake_live_exporter(mode))
+    report = json.loads(paths["live_export_report"].read_text(encoding="utf-8"))
+    result = verify_live_eda_delivery(design, report, output_dir=tmp_path)
+    assert result.passed is False and result.delivered is False
+    assert result.error_code == result.status == "DESIGN_MISMATCH"
+    assert result.checks == {
+        "artifacts": True, "drc": True, "cold_reopen": True, "semantic": False,
+    }
+    assert any("BOM" in reason for reason in result.reasons)
+    assert any("netlist" in reason for reason in result.reasons)
+
+
+def test_live_eda_verification_accepts_matching_renamed_nets(tmp_path):
+    design = BoardSynthesizer().synthesize(BoardDesignRequest(interfaces=["i2c", "uart"]))
+    paths = export_bundle(design, tmp_path, eda_exporter=_fake_live_exporter())
+    report = json.loads(paths["live_export_report"].read_text(encoding="utf-8"))
+    aliases = {row["net"]: f"EDA_NET_{index}" for index, row in enumerate(
+        sorted(design.circuit_ir["pin_connections"], key=lambda row: row["net"])
+    )}
+    report["exported_netlist_rows"] = [
+        {**row, "pad_number": str(row["pad_number"]).lower(), "net": aliases[row["net"]]}
+        for row in report["exported_netlist_rows"]
+    ]
+    report["exported_bom_rows"] = None
+    with paths["bom"].open("w", newline="", encoding="utf-8") as stream:
+        writer = csv.DictWriter(
+            stream, fieldnames=["refdes", "mpn", "lcsc_part", "value"], extrasaction="ignore",
+        )
+        writer.writeheader()
+        writer.writerows(design.bom)
+    report["bom_path"] = str(paths["bom"])
+    result = verify_live_eda_delivery(design, report, output_dir=tmp_path)
+    assert result.passed is True and result.delivered is True
+    assert result.status == "live_eda_delivered" and result.error_code is None
+    assert all(result.checks.values())
+    assert result.to_dict()["bom_summary"]["exported_count"] == len(design.bom)
+
+
+@pytest.mark.parametrize("refdes, exported", [
+    ("U4_SENS", {"mpn": "SHT30-DIS-B2.5KS", "lcsc_part": "C77361"}),
+    ("U4_SENS", {"mpn": "SHT30-DIS-B2.5KS", "lcsc_part": ""}),
+    ("J_SWD", {"mpn": "HMT-2.54-1*4PM", "lcsc_part": ""}),
+    ("J_UART", {"mpn": "HMT-2.54-1*4PM", "lcsc_part": ""}),
+])
+def test_live_eda_verification_accepts_lceda_part_name_variants(tmp_path, refdes, exported):
+    design = BoardSynthesizer().synthesize(BoardDesignRequest(interfaces=["i2c", "uart"]))
+    paths = export_bundle(design, tmp_path, eda_exporter=_fake_live_exporter())
+    report = json.loads(paths["live_export_report"].read_text(encoding="utf-8"))
+    row = next(row for row in report["exported_bom_rows"] if row["refdes"] == refdes)
+    row.update(exported)
+    result = verify_live_eda_delivery(design, report, output_dir=tmp_path)
+    assert result.passed is True and result.delivered is True
+    assert result.status == "live_eda_delivered" and result.error_code is None
 
 
 @pytest.mark.parametrize("topology", ["ldo", "sync_buck"])
@@ -976,6 +1357,7 @@ def test_cli_design_exports_and_verifies_board(tmp_path, capsys):
     assert main(["design", "--mcu", "ESP32-C3", "--interfaces", "i2c", "uart",
                  "--out", str(out), "--secret-key", KEY, "--format", "json"]) == 0
     payload = json.loads(capsys.readouterr().out)
+    assert payload["status"] == "metadata_only" and payload["delivered"] is False
     assert payload["power_rail_pass"] is True
     assert payload["power_rail"]["backend"] == "analytical"
     assert payload["oracle_status"] == "PASS"
@@ -991,6 +1373,46 @@ def test_cli_design_fails_closed_for_unapproved_mcu(tmp_path, capsys):
     payload = json.loads(capsys.readouterr().out)
     assert "DesignWhitelistError" in payload["error"]
     assert not out.exists()
+
+
+@pytest.mark.parametrize("mode", ["empty", "wrong_board"])
+def test_cli_design_live_eda_rejects_semantic_mismatch(tmp_path, capsys, monkeypatch, mode):
+    monkeypatch.setattr(
+        "circuitguard.eda.build_eda_exporter_callback",
+        lambda **kwargs: _fake_live_exporter(mode),
+    )
+    out = tmp_path / mode
+    code = main([
+        "design", "--interfaces", "i2c", "uart", "--live-eda",
+        "--cold-reopen-runs", "3", "--no-autoroute", "--out", str(out),
+        "--secret-key", KEY, "--format", "json",
+    ])
+    payload = json.loads(capsys.readouterr().out)
+    assert code == 2
+    assert payload["status"] == "DESIGN_MISMATCH" and payload["delivered"] is False
+    assert payload["live_eda_verification"]["error_code"] == "DESIGN_MISMATCH"
+    assert payload["live_eda_verification"]["reasons"]
+
+
+def test_cli_design_live_eda_accepts_matching_export(tmp_path, capsys, monkeypatch):
+    options = {}
+
+    def build(**kwargs):
+        options.update(kwargs)
+        return _fake_live_exporter()
+
+    monkeypatch.setattr("circuitguard.eda.build_eda_exporter_callback", build)
+    out = tmp_path / "live"
+    code = main([
+        "design", "--interfaces", "i2c", "uart", "--live-eda",
+        "--cold-reopen-runs", "4", "--no-autoroute", "--out", str(out),
+        "--secret-key", KEY, "--format", "json",
+    ])
+    payload = json.loads(capsys.readouterr().out)
+    assert code == 0
+    assert payload["status"] == "live_eda_delivered" and payload["delivered"] is True
+    assert payload["live_eda_verification"]["passed"] is True
+    assert options == {"cold_reopen_runs": 4, "autoroute": False}
 
 
 def test_cli_dfm_check_and_fix(tmp_path, capsys):
@@ -1150,6 +1572,7 @@ def test_case3_mcu_sensor_interface_eco():
 def test_case4_mcu_sensor_board_forward_design(tmp_path):
     case = _load_case_module("case4_mcu_sensor_board_forward_design")
     result = case.run_case(tmp_path / "out")
+    assert result["status"] == "metadata_only" and result["delivered"] is False
     assert result["oracle_status"] == "PASS" and result["power_rail_pass"] is True
     assert result["cc_nets"] == ["USB_CC1", "USB_CC2"]
     assert len(set(result["cc_sink_resistors"])) == 2
@@ -1161,10 +1584,32 @@ def test_case4_mcu_sensor_board_forward_design(tmp_path):
     assert all(Path(path).is_file() for path in result["exported_files"].values())
     ir = json.loads((out / "circuit_ir.json").read_text())
     request = json.loads((CASES / "case4_mcu_sensor_board_forward_design" / "design_request.json").read_text())
+    assert (request["board_width_mm"], request["board_height_mm"]) == (80.0, 60.0)
     assert ir["operating_envelope"]["mcu"] == request["mcu"]
     assert ir["operating_envelope"]["interfaces"] == ["i2c", "uart"]
     placement = json.loads((out / "placement_contract.json").read_text())
     assert all(row["passed"] and row["distance_mm"] <= 3.0 for row in placement["decoupling_constraints"])
+
+
+@pytest.mark.parametrize("mode", ["empty", "wrong_board"])
+def test_case4_live_eda_rejects_semantic_mismatch(tmp_path, mode):
+    case = _load_case_module("case4_mcu_sensor_board_forward_design")
+    result = case.run_case(
+        tmp_path / mode, live_eda=True, eda_exporter=_fake_live_exporter(mode),
+    )
+    assert result["status"] == "DESIGN_MISMATCH" and result["delivered"] is False
+    assert result["live_eda_verification"]["error_code"] == "DESIGN_MISMATCH"
+    assert result["live_eda_verification"]["reasons"]
+
+
+def test_case4_live_eda_accepts_matching_export(tmp_path):
+    case = _load_case_module("case4_mcu_sensor_board_forward_design")
+    result = case.run_case(
+        tmp_path / "live", live_eda=True, cold_reopen_runs=2,
+        autoroute=False, eda_exporter=_fake_live_exporter(),
+    )
+    assert result["status"] == "live_eda_delivered" and result["delivered"] is True
+    assert result["live_eda_verification"]["passed"] is True
 
 
 def test_case5_dfm_and_basic_parts_autofix(tmp_path):
