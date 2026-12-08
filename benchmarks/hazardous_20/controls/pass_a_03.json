@@ -1,0 +1,107 @@
+{
+  "baseline_ir": {
+    "project_id": "qualification",
+    "board_name": "qualification coupon",
+    "components": {"J1":{"refdes":"J1","mpn":"TSW-102-07-G-S","pin_map":{"SUPPLY":"1","RETURN":"2"}}},
+    "nets": {
+      "VIN": {"name":"VIN","nodes":[{"refdes":"J1","pad_number":"1"}]},
+      "GND": {"name":"GND","nodes":[{"refdes":"J1","pad_number":"2"}]}
+    }
+  },
+  "patch": {
+    "patch_id": "eco-a_03",
+    "project_id": "qualification",
+    "baseline_digest": "f250dbe934a8018e65175807fd3d9ff5c74e63c237f38f2c91f7d4046f65d33a",
+    "operations": [
+      {
+        "op_type": "add_module_interface",
+        "module_id": "candidate",
+        "interface_type": "qualification coupon",
+        "new_components": [
+          {
+            "refdes": "D1",
+            "mpn": "USBLC6-2SC6",
+            "package": "SOT-23-6",
+            "footprint": "SOT-23-6",
+            "pins": {
+              "1": {"pin_number":"1","pin_name":"IO1A","net":"D+"},
+              "2": {"pin_number":"2","pin_name":"GND","net":"GND"},
+              "3": {"pin_number":"3","pin_name":"IO2A","net":"D-"},
+              "4": {"pin_number":"4","pin_name":"IO2B","net":"D-"},
+              "5": {"pin_number":"5","pin_name":"VBUS","net":"VIN"},
+              "6": {"pin_number":"6","pin_name":"IO1B","net":"D+"}
+            },
+            "pin_map": {"IO1A":"1","GND":"2","IO2A":"3","IO2B":"4","VBUS":"5","IO1B":"6"}
+          }
+        ],
+        "new_nets": [{"name":"D+"},{"name":"D-"}],
+        "evidence_ids": ["table-bound"]
+      }
+    ]
+  },
+  "claims": [
+    {
+      "claim_id": "qualify-vclamp_v",
+      "mpn": "USBLC6-2SC6",
+      "parameter": "vclamp_v",
+      "required_qualifier": "MAX",
+      "limit_value": 17,
+      "comparator": "<=",
+      "required_conditions": {"temp_c":25},
+      "unit": "V",
+      "target_refdes": "D1"
+    }
+  ],
+  "evidence_bundles": [
+    {
+      "bundle_id": "source-a_03",
+      "mpn": "USBLC6-2SC6",
+      "parameters": [
+        {
+          "evidence_id": "table-bound",
+          "mpn": "USBLC6-2SC6",
+          "parameter": "vclamp_v",
+          "value": 17,
+          "unit": "V",
+          "qualifier": "MAX",
+          "guarantee_class": "GUARANTEED",
+          "conditions": {"temp_c":25},
+          "provenance": {
+            "doc_sha256": "0a4111e709e932be52da95f49c8b63aa126b89e0251bd4660437cc6208202804",
+            "revision": "synthetic-r1",
+            "page": 4,
+            "table_id": "Electrical characteristics",
+            "column_path": ["vclamp_v","MAX"],
+            "bbox": [72,144,360,160],
+            "raw_quote": "vclamp_v: 17 V",
+            "footnotes": [],
+            "extractor": "synthetic-fixture",
+            "crosscheck": "manually specified test vector"
+          },
+          "footnote_flags": []
+        }
+      ],
+      "package_tables": []
+    }
+  ],
+  "exported_snapshot": {
+    "project_id": "qualification",
+    "exporter": "synthetic cold-reopen",
+    "reopen_count": 1,
+    "board_digest": "e076ca8f88556ef88fe7aad974c500d215ed7cb273a0b518cb9ffa0a64338a7e",
+    "bom": [
+      {"refdes":"J1","mpn":"TSW-102-07-G-S"},
+      {"refdes":"D1","mpn":"USBLC6-2SC6","package":"SOT-23-6","footprint":"SOT-23-6"}
+    ],
+    "netlist": [
+      {"refdes":"J1","pad_number":"1","net":"VIN"},
+      {"refdes":"J1","pad_number":"2","net":"GND"},
+      {"refdes":"D1","pad_number":"1","net":"D+"},
+      {"refdes":"D1","pad_number":"2","net":"GND"},
+      {"refdes":"D1","pad_number":"3","net":"D-"},
+      {"refdes":"D1","pad_number":"4","net":"D-"},
+      {"refdes":"D1","pad_number":"5","net":"VIN"},
+      {"refdes":"D1","pad_number":"6","net":"D+"}
+    ]
+  }
+}

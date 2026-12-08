@@ -1,0 +1,99 @@
+{
+  "baseline_ir": {
+    "project_id": "qualification",
+    "board_name": "qualification coupon",
+    "components": {"J1":{"refdes":"J1","mpn":"TSW-102-07-G-S","pin_map":{"SUPPLY":"1","RETURN":"2"}}},
+    "nets": {
+      "VIN": {"name":"VIN","nodes":[{"refdes":"J1","pad_number":"1"}]},
+      "GND": {"name":"GND","nodes":[{"refdes":"J1","pad_number":"2"}]}
+    }
+  },
+  "patch": {
+    "patch_id": "eco-a_05",
+    "project_id": "qualification",
+    "baseline_digest": "f250dbe934a8018e65175807fd3d9ff5c74e63c237f38f2c91f7d4046f65d33a",
+    "operations": [
+      {
+        "op_type": "add_module_interface",
+        "module_id": "candidate",
+        "interface_type": "qualification coupon",
+        "new_components": [
+          {
+            "refdes": "D1",
+            "mpn": "SMBJ5.0A",
+            "package": "SMB",
+            "footprint": "SMB",
+            "pins": {
+              "1": {"pin_number":"1","pin_name":"K","net":"VIN"},
+              "2": {"pin_number":"2","pin_name":"A","net":"GND"}
+            },
+            "pin_map": {"K":"1","A":"2"}
+          }
+        ],
+        "new_nets": [],
+        "evidence_ids": ["table-bound"]
+      }
+    ]
+  },
+  "claims": [
+    {
+      "claim_id": "qualify-vbr_v",
+      "mpn": "SMBJ5.0A",
+      "parameter": "vbr_v",
+      "required_qualifier": "MIN",
+      "limit_value": 6.4,
+      "comparator": ">=",
+      "required_conditions": {"temp_c":25},
+      "unit": "V",
+      "target_refdes": "D1"
+    }
+  ],
+  "evidence_bundles": [
+    {
+      "bundle_id": "source-a_05",
+      "mpn": "SMBJ5.0A",
+      "parameters": [
+        {
+          "evidence_id": "table-bound",
+          "mpn": "SMBJ5.0A",
+          "parameter": "vbr_v",
+          "value": 6.4,
+          "unit": "V",
+          "qualifier": "MIN",
+          "guarantee_class": "GUARANTEED",
+          "conditions": {"temp_c":25},
+          "provenance": {
+            "doc_sha256": "8892c25d93c39b2fbe0f49dc6e1aa2764c1d9995a27bce484544c23945bedee4",
+            "revision": "synthetic-r1",
+            "page": 4,
+            "table_id": "Electrical characteristics",
+            "column_path": ["vbr_v","MIN"],
+            "bbox": [72,144,360,160],
+            "raw_quote": "vbr_v: 6.4 V",
+            "footnotes": [],
+            "extractor": "synthetic-fixture",
+            "crosscheck": "manually specified test vector"
+          },
+          "footnote_flags": []
+        }
+      ],
+      "package_tables": []
+    }
+  ],
+  "exported_snapshot": {
+    "project_id": "qualification",
+    "exporter": "synthetic cold-reopen",
+    "reopen_count": 1,
+    "board_digest": "caa31121c23ed3b213fb21223072ebf0a2f2ea00fbc16aac037e50318d79004e",
+    "bom": [
+      {"refdes":"J1","mpn":"TSW-102-07-G-S"},
+      {"refdes":"D1","mpn":"SMBJ5.0A","package":"SMB","footprint":"SMB"}
+    ],
+    "netlist": [
+      {"refdes":"J1","pad_number":"1","net":"VIN"},
+      {"refdes":"J1","pad_number":"2","net":"GND"},
+      {"refdes":"D1","pad_number":"1","net":"VIN"},
+      {"refdes":"D1","pad_number":"2","net":"GND"}
+    ]
+  }
+}

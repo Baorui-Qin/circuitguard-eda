@@ -1,0 +1,20 @@
+# Python and build artifacts
+__pycache__/
+*.pyc
+.pytest_cache/
+dist/
+build/
+*.egg-info/
+.venv/
+*.log
+
+# Local scratch artifacts
+tmp/
+scratch/
+scratch-*/
+*.scratch
+.scratch/
+
+# Keep project inputs and benchmark data tracked
+!examples/boards/
+!benchmarks/

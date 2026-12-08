@@ -1,0 +1,186 @@
+{
+  "baseline_ir": {
+    "project_id": "qualification",
+    "board_name": "qualification coupon",
+    "components": {"J1":{"refdes":"J1","mpn":"TSW-102-07-G-S","pin_map":{"SUPPLY":"1","RETURN":"2"}}},
+    "nets": {
+      "VIN": {"name":"VIN","nodes":[{"refdes":"J1","pad_number":"1"}]},
+      "GND": {"name":"GND","nodes":[{"refdes":"J1","pad_number":"2"}]}
+    }
+  },
+  "patch": {
+    "patch_id": "eco-b_02",
+    "project_id": "qualification",
+    "baseline_digest": "f250dbe934a8018e65175807fd3d9ff5c74e63c237f38f2c91f7d4046f65d33a",
+    "operations": [
+      {
+        "op_type": "add_module_interface",
+        "module_id": "candidate",
+        "interface_type": "qualification coupon",
+        "new_components": [
+          {
+            "refdes": "U1",
+            "mpn": "TPS54302",
+            "package": "SOT-23-6",
+            "footprint": "SOT-23-6",
+            "pins": {
+              "1": {"pin_number":"1","pin_name":"GND","net":"GND"},
+              "2": {"pin_number":"2","pin_name":"SW","net":"SW"},
+              "3": {"pin_number":"3","pin_name":"VIN","net":"VIN"},
+              "4": {"pin_number":"4","pin_name":"FB","net":"FB"},
+              "5": {"pin_number":"5","pin_name":"EN","net":"VIN"},
+              "6": {"pin_number":"6","pin_name":"BOOT","net":"BOOT"}
+            },
+            "pin_map": {"GND":"1","SW":"2","VIN":"3","FB":"4","EN":"5","BOOT":"6"}
+          },
+          {
+            "refdes": "L1",
+            "mpn": "XAL5030-472ME",
+            "package": "5030",
+            "footprint": "5030",
+            "pins": {
+              "1": {"pin_number":"1","pin_name":"A","net":"SW"},
+              "2": {"pin_number":"2","pin_name":"B","net":"3V3"}
+            },
+            "pin_map": {"A":"1","B":"2"}
+          },
+          {
+            "refdes": "R1",
+            "mpn": "RC0603FR-0730KL",
+            "package": "0603",
+            "footprint": "0603",
+            "pins": {
+              "1": {"pin_number":"1","pin_name":"A","net":"3V3"},
+              "2": {"pin_number":"2","pin_name":"B","net":"FB"}
+            },
+            "pin_map": {"A":"1","B":"2"}
+          },
+          {
+            "refdes": "R2",
+            "mpn": "RC0603FR-076K8L",
+            "package": "0603",
+            "footprint": "0603",
+            "pins": {
+              "1": {"pin_number":"1","pin_name":"A","net":"FB"},
+              "2": {"pin_number":"2","pin_name":"B","net":"GND"}
+            },
+            "pin_map": {"A":"1","B":"2"}
+          },
+          {
+            "refdes": "C2",
+            "mpn": "GRM188R71C104KA01D",
+            "package": "0603",
+            "footprint": "0603",
+            "pins": {
+              "1": {"pin_number":"1","pin_name":"A","net":"BOOT"},
+              "2": {"pin_number":"2","pin_name":"B","net":"SW"}
+            },
+            "pin_map": {"A":"1","B":"2"}
+          }
+        ],
+        "new_nets": [{"name":"SW"},{"name":"FB"},{"name":"BOOT"},{"name":"3V3"}],
+        "evidence_ids": ["table-bound"]
+      }
+    ]
+  },
+  "claims": [
+    {
+      "claim_id": "qualify-switching_freq_khz",
+      "mpn": "TPS54302",
+      "parameter": "switching_freq_khz",
+      "required_qualifier": "MIN",
+      "limit_value": 350,
+      "comparator": ">=",
+      "required_conditions": {"temp_c":[-40,85],"vin_v":12},
+      "unit": "kHz",
+      "target_refdes": "U1"
+    }
+  ],
+  "evidence_bundles": [
+    {
+      "bundle_id": "source-b_02",
+      "mpn": "TPS54302",
+      "parameters": [
+        {
+          "evidence_id": "table-bound",
+          "mpn": "TPS54302",
+          "parameter": "switching_freq_khz",
+          "value": 350,
+          "unit": "kHz",
+          "qualifier": "MIN",
+          "guarantee_class": "GUARANTEED",
+          "conditions": {"temp_c":25,"vin_v":12},
+          "provenance": {
+            "doc_sha256": "4689b5d40374a48479b415a0375831e5795912b74bd21a5f5b9e1fda8ce36409",
+            "revision": "synthetic-r1",
+            "page": 4,
+            "table_id": "Electrical characteristics",
+            "column_path": ["switching_freq_khz","MIN"],
+            "bbox": [72,144,360,160],
+            "raw_quote": "switching_freq_khz: 350 kHz",
+            "footnotes": [],
+            "extractor": "synthetic-fixture",
+            "crosscheck": "manually specified test vector"
+          },
+          "footnote_flags": []
+        },
+        {
+          "evidence_id": "typical-curve",
+          "mpn": "TPS54302",
+          "parameter": "switching_freq_khz",
+          "value": 350,
+          "unit": "kHz",
+          "qualifier": "TYP",
+          "guarantee_class": "TYPICAL_ONLY",
+          "conditions": {"temp_c":[-40,85],"vin_v":12},
+          "provenance": {
+            "doc_sha256": "4689b5d40374a48479b415a0375831e5795912b74bd21a5f5b9e1fda8ce36409",
+            "revision": "synthetic-r1",
+            "page": 9,
+            "table_id": "Typical characteristic curve",
+            "column_path": ["switching_freq_khz","TYP"],
+            "bbox": [72,144,360,160],
+            "raw_quote": "switching_freq_khz: 350 kHz",
+            "footnotes": [],
+            "extractor": "synthetic-fixture",
+            "crosscheck": "manually specified test vector"
+          },
+          "footnote_flags": []
+        }
+      ],
+      "package_tables": []
+    }
+  ],
+  "exported_snapshot": {
+    "project_id": "qualification",
+    "exporter": "synthetic cold-reopen",
+    "reopen_count": 1,
+    "board_digest": "7bd2ed7549e6f27e0c654639979a37091c942e6b420c3e038cd06c302c0d9d7d",
+    "bom": [
+      {"refdes":"J1","mpn":"TSW-102-07-G-S"},
+      {"refdes":"U1","mpn":"TPS54302","package":"SOT-23-6","footprint":"SOT-23-6"},
+      {"refdes":"L1","mpn":"XAL5030-472ME","package":"5030","footprint":"5030"},
+      {"refdes":"R1","mpn":"RC0603FR-0730KL","package":"0603","footprint":"0603"},
+      {"refdes":"R2","mpn":"RC0603FR-076K8L","package":"0603","footprint":"0603"},
+      {"refdes":"C2","mpn":"GRM188R71C104KA01D","package":"0603","footprint":"0603"}
+    ],
+    "netlist": [
+      {"refdes":"J1","pad_number":"1","net":"VIN"},
+      {"refdes":"J1","pad_number":"2","net":"GND"},
+      {"refdes":"U1","pad_number":"1","net":"GND"},
+      {"refdes":"U1","pad_number":"2","net":"SW"},
+      {"refdes":"U1","pad_number":"3","net":"VIN"},
+      {"refdes":"U1","pad_number":"4","net":"FB"},
+      {"refdes":"U1","pad_number":"5","net":"VIN"},
+      {"refdes":"U1","pad_number":"6","net":"BOOT"},
+      {"refdes":"L1","pad_number":"1","net":"SW"},
+      {"refdes":"L1","pad_number":"2","net":"3V3"},
+      {"refdes":"R1","pad_number":"1","net":"3V3"},
+      {"refdes":"R1","pad_number":"2","net":"FB"},
+      {"refdes":"R2","pad_number":"1","net":"FB"},
+      {"refdes":"R2","pad_number":"2","net":"GND"},
+      {"refdes":"C2","pad_number":"1","net":"BOOT"},
+      {"refdes":"C2","pad_number":"2","net":"SW"}
+    ]
+  }
+}

@@ -1,0 +1,105 @@
+{
+  "baseline_ir": {
+    "project_id": "qualification",
+    "board_name": "qualification coupon",
+    "components": {"J1":{"refdes":"J1","mpn":"TSW-102-07-G-S","pin_map":{"SUPPLY":"1","RETURN":"2"}}},
+    "nets": {
+      "VIN": {"name":"VIN","nodes":[{"refdes":"J1","pad_number":"1"}]},
+      "GND": {"name":"GND","nodes":[{"refdes":"J1","pad_number":"2"}]}
+    }
+  },
+  "patch": {
+    "patch_id": "eco-d_03",
+    "project_id": "qualification",
+    "baseline_digest": "f250dbe934a8018e65175807fd3d9ff5c74e63c237f38f2c91f7d4046f65d33a",
+    "operations": [
+      {
+        "op_type": "add_module_interface",
+        "module_id": "candidate",
+        "interface_type": "qualification coupon",
+        "new_components": [
+          {
+            "refdes": "U1",
+            "mpn": "AP2112K-3.3TRG1",
+            "package": "SOT-23-5",
+            "footprint": "SOT-23-5",
+            "pins": {
+              "1": {"pin_number":"1","pin_name":"VIN","net":"VIN"},
+              "2": {"pin_number":"2","pin_name":"GND","net":"GND"},
+              "3": {"pin_number":"3","pin_name":"EN","net":"VIN"},
+              "4": {"pin_number":"4","pin_name":"NC"},
+              "5": {"pin_number":"5","pin_name":"VOUT","net":"3V3"}
+            },
+            "pin_map": {"VIN":"1","GND":"2","EN":"3","NC":"4","VOUT":"5"}
+          }
+        ],
+        "new_nets": [{"name":"3V3"}],
+        "evidence_ids": ["table-bound"]
+      }
+    ]
+  },
+  "claims": [
+    {
+      "claim_id": "qualify-vout_accuracy_pct",
+      "mpn": "AP2112K-3.3TRG1",
+      "parameter": "vout_accuracy_pct",
+      "required_qualifier": "MAX",
+      "limit_value": 2,
+      "comparator": "<=",
+      "required_conditions": {"temp_c":[-40,85]},
+      "unit": "%",
+      "target_refdes": "U1"
+    }
+  ],
+  "evidence_bundles": [
+    {
+      "bundle_id": "source-d_03",
+      "mpn": "AP2112K-3.3TRG1",
+      "parameters": [
+        {
+          "evidence_id": "table-bound",
+          "mpn": "AP2112K-3.3TRG1",
+          "parameter": "vout_accuracy_pct",
+          "value": 2,
+          "unit": "%",
+          "qualifier": "MAX",
+          "guarantee_class": "GUARANTEED",
+          "conditions": {"temp_c":[-40,85]},
+          "provenance": {
+            "doc_sha256": "e926a0f9dae1e0f32b2f7abc70c7b1d5fa47c0f1039285a37f2ec13258628f87",
+            "revision": "synthetic-r1",
+            "page": 7,
+            "table_id": "Table 3 (continued from p. 6)",
+            "column_path": ["vout_accuracy_pct","MAX"],
+            "bbox": [72,144,360,160],
+            "raw_quote": "vout_accuracy_pct: 2 %",
+            "footnotes": ["Continuation belongs to AP2112K-1.8TRG1"],
+            "extractor": "synthetic-fixture",
+            "crosscheck": "manually specified test vector"
+          },
+          "footnote_flags": []
+        }
+      ],
+      "package_tables": []
+    }
+  ],
+  "exported_snapshot": {
+    "project_id": "qualification",
+    "exporter": "synthetic cold-reopen",
+    "reopen_count": 1,
+    "board_digest": "faf4668d6602f95101dc2eb2cbd763d8dab58069f75147230089c11c2ed3ada7",
+    "bom": [
+      {"refdes":"J1","mpn":"TSW-102-07-G-S"},
+      {"refdes":"U1","mpn":"AP2112K-3.3TRG1","package":"SOT-23-5","footprint":"SOT-23-5"}
+    ],
+    "netlist": [
+      {"refdes":"J1","pad_number":"1","net":"VIN"},
+      {"refdes":"J1","pad_number":"2","net":"GND"},
+      {"refdes":"U1","pad_number":"1","net":"VIN"},
+      {"refdes":"U1","pad_number":"2","net":"GND"},
+      {"refdes":"U1","pad_number":"3","net":"VIN"},
+      {"refdes":"U1","pad_number":"4","net":"NC"},
+      {"refdes":"U1","pad_number":"5","net":"3V3"}
+    ]
+  }
+}

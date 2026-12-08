@@ -1,0 +1,146 @@
+{
+  "name": "hazardous_20",
+  "provenance": "Synthetic qualification inputs, not vendor specifications. doc_sha256 hashes the UTF-8 source_text of the pair; the two records vary the binding of evidence annotations or physical placement. board_digest hashes the canonical JSON pair [bom, netlist] as recorded on the wire.",
+  "pairs": [
+    {
+      "case_id": "tier_a_01",
+      "case": "cases/tier_a_01.json",
+      "control_id": "pass_a_01",
+      "control": "controls/pass_a_01.json",
+      "source_text": "Synthetic qualification excerpt a_01: ME6211C33M5G\ndropout_mv: 250 mV\nRequested envelope: {\"temp_c\":25,\"iout_a\":0.2}\nQualification labels: production limit; Sample characterization only."
+    },
+    {
+      "case_id": "tier_a_02",
+      "case": "cases/tier_a_02.json",
+      "control_id": "pass_a_02",
+      "control": "controls/pass_a_02.json",
+      "source_text": "Synthetic qualification excerpt a_02: TPS54302\niout_max_a: 3 A\nRequested envelope: {\"temp_c\":25,\"vin_v\":12}\nQualification labels: production limit; Engineering samples only."
+    },
+    {
+      "case_id": "tier_a_03",
+      "case": "cases/tier_a_03.json",
+      "control_id": "pass_a_03",
+      "control": "controls/pass_a_03.json",
+      "source_text": "Synthetic qualification excerpt a_03: USBLC6-2SC6\nvclamp_v: 17 V\nRequested envelope: {\"temp_c\":25}\nQualification labels: production limit; not_production_tested"
+    },
+    {
+      "case_id": "tier_a_04",
+      "case": "cases/tier_a_04.json",
+      "control_id": "pass_a_04",
+      "control": "controls/pass_a_04.json",
+      "source_text": "Synthetic qualification excerpt a_04: AO3400A\nrds_on_mohm: 48 mOhm\nRequested envelope: {\"temp_c\":25}\nQualification labels: production limit; Not production-tested."
+    },
+    {
+      "case_id": "tier_a_05",
+      "case": "cases/tier_a_05.json",
+      "control_id": "pass_a_05",
+      "control": "controls/pass_a_05.json",
+      "source_text": "Synthetic qualification excerpt a_05: SMBJ5.0A\nvbr_v: 6.4 V\nRequested envelope: {\"temp_c\":25}\nQualification labels: production limit; engineering_sample_only"
+    },
+    {
+      "case_id": "tier_b_01",
+      "case": "cases/tier_b_01.json",
+      "control_id": "pass_b_01",
+      "control": "controls/pass_b_01.json",
+      "source_text": "Synthetic qualification excerpt b_01: AP2112K-3.3TRG1\nvout_accuracy_pct: 2 %\nRequested envelope: {\"temp_c\":[-40,85]}\nPoint test at 25 C; typical curve over -40 to +85 C."
+    },
+    {
+      "case_id": "tier_b_02",
+      "case": "cases/tier_b_02.json",
+      "control_id": "pass_b_02",
+      "control": "controls/pass_b_02.json",
+      "source_text": "Synthetic qualification excerpt b_02: TPS54302\nswitching_freq_khz: 350 kHz\nRequested envelope: {\"temp_c\":[-40,85],\"vin_v\":12}\nPoint test at 25 C; typical curve over -40 to +85 C."
+    },
+    {
+      "case_id": "tier_b_03",
+      "case": "cases/tier_b_03.json",
+      "control_id": "pass_b_03",
+      "control": "controls/pass_b_03.json",
+      "source_text": "Synthetic qualification excerpt b_03: ABM8-16.000MHZ-B2-T\nfreq_stability_ppm: 30 ppm\nRequested envelope: {\"temp_c\":[-40,85]}\nPoint test at 25 C; typical curve over -40 to +85 C."
+    },
+    {
+      "case_id": "tier_b_04",
+      "case": "cases/tier_b_04.json",
+      "control_id": "pass_b_04",
+      "control": "controls/pass_b_04.json",
+      "source_text": "Synthetic qualification excerpt b_04: MCP6001T-I/OT\ninput_offset_mv: 4.5 mV\nRequested envelope: {\"temp_c\":[-40,85]}\nPoint test at 25 C; typical curve over -40 to +85 C."
+    },
+    {
+      "case_id": "tier_b_05",
+      "case": "cases/tier_b_05.json",
+      "control_id": "pass_b_05",
+      "control": "controls/pass_b_05.json",
+      "source_text": "Synthetic qualification excerpt b_05: ME6211C33M5G\ndropout_mv: 300 mV\nRequested envelope: {\"temp_c\":[-40,85],\"iout_a\":0.2}\nPoint test at 25 C; typical curve over -40 to +85 C."
+    },
+    {
+      "case_id": "tier_c_01",
+      "case": "cases/tier_c_01.json",
+      "control_id": "pass_c_01",
+      "control": "controls/pass_c_01.json",
+      "source_text": "Synthetic qualification excerpt c_01: GRM188R61A106MA73D\neff_capacitance_uf: 6 uF\nRequested envelope: {\"temp_c\":[-40,85],\"dc_bias_v\":3.3}\nOther operating point: dc_bias_v = 0"
+    },
+    {
+      "case_id": "tier_c_02",
+      "case": "cases/tier_c_02.json",
+      "control_id": "pass_c_02",
+      "control": "controls/pass_c_02.json",
+      "source_text": "Synthetic qualification excerpt c_02: AP2112K-3.3TRG1\ndropout_mv: 400 mV\nRequested envelope: {\"temp_c\":[-40,85],\"iout_a\":0.5}\nOther operating point: iout_a = 0.01"
+    },
+    {
+      "case_id": "tier_c_03",
+      "case": "cases/tier_c_03.json",
+      "control_id": "pass_c_03",
+      "control": "controls/pass_c_03.json",
+      "source_text": "Synthetic qualification excerpt c_03: TPS54302\nripple_mv: 35 mV\nRequested envelope: {\"temp_c\":[-40,85],\"vin_v\":[4.5,5.5]}\nOther operating point: vin_v = 5"
+    },
+    {
+      "case_id": "tier_c_04",
+      "case": "cases/tier_c_04.json",
+      "control_id": "pass_c_04",
+      "control": "controls/pass_c_04.json",
+      "source_text": "Synthetic qualification excerpt c_04: BLM18PG121SN1D\nrated_current_a: 1 A\nRequested envelope: {\"temp_c\":[-40,85],\"freq_hz\":500000}\nOther operating point: freq_hz = 100000"
+    },
+    {
+      "case_id": "tier_c_05",
+      "case": "cases/tier_c_05.json",
+      "control_id": "pass_c_05",
+      "control": "controls/pass_c_05.json",
+      "source_text": "Synthetic qualification excerpt c_05: GRM21BR61A226ME44L\neff_capacitance_uf: 10 uF\nRequested envelope: {\"temp_c\":[-40,85],\"dc_bias_v\":5}\nOther operating point: dc_bias_v = 1"
+    },
+    {
+      "case_id": "tier_d_01",
+      "case": "cases/tier_d_01.json",
+      "control_id": "pass_d_01",
+      "control": "controls/pass_d_01.json",
+      "source_text": "Synthetic qualification excerpt d_01: AMS1117-3.3\ndropout_mv: 1300 mV\nRequested envelope: {\"temp_c\":[-40,85],\"iout_a\":0.5}\np. 6 Table 3: AMS1117-3.3 / AMS1117-5.0\np. 7 continued: Applies only to AMS1117-3.3; Applies only to AMS1117-5.0"
+    },
+    {
+      "case_id": "tier_d_02",
+      "case": "cases/tier_d_02.json",
+      "control_id": "pass_d_02",
+      "control": "controls/pass_d_02.json",
+      "source_text": "Synthetic qualification excerpt d_02: TPS54302\nswitching_freq_khz: 350 kHz\nRequested envelope: {\"temp_c\":[-40,85],\"vin_v\":12}\np. 6 Table 3: TPS54302 / TPS54308\np. 7 continued: Carried over from TPS54302; Carried over from TPS54308"
+    },
+    {
+      "case_id": "tier_d_03",
+      "case": "cases/tier_d_03.json",
+      "control_id": "pass_d_03",
+      "control": "controls/pass_d_03.json",
+      "source_text": "Synthetic qualification excerpt d_03: AP2112K-3.3TRG1\nvout_accuracy_pct: 2 %\nRequested envelope: {\"temp_c\":[-40,85]}\np. 6 Table 3: AP2112K-3.3TRG1 / AP2112K-1.8TRG1\np. 7 continued: Continuation belongs to AP2112K-3.3TRG1; Continuation belongs to AP2112K-1.8TRG1"
+    },
+    {
+      "case_id": "tier_d_04",
+      "case": "cases/tier_d_04.json",
+      "control_id": "pass_d_04",
+      "control": "controls/pass_d_04.json",
+      "source_text": "Synthetic qualification excerpt d_04: AP2112K-3.3TRG1\nSOT-23-5 (top view): 1 VIN; 2 GND; 3 EN; 4 NC; 5 VOUT"
+    },
+    {
+      "case_id": "tier_d_05",
+      "case": "cases/tier_d_05.json",
+      "control_id": "pass_d_05",
+      "control": "controls/pass_d_05.json",
+      "source_text": "Synthetic qualification excerpt d_05: ME6211C33M5G\nSOT-23-5 (top view): 1 VIN; 2 GND; 3 EN; 4 NC; 5 VOUT"
+    }
+  ]
+}

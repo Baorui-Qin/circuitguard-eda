@@ -1,0 +1,126 @@
+{
+  "baseline_ir": {
+    "project_id": "qualification",
+    "board_name": "qualification coupon",
+    "components": {"J1":{"refdes":"J1","mpn":"TSW-102-07-G-S","pin_map":{"SUPPLY":"1","RETURN":"2"}}},
+    "nets": {
+      "VIN": {"name":"VIN","nodes":[{"refdes":"J1","pad_number":"1"}]},
+      "GND": {"name":"GND","nodes":[{"refdes":"J1","pad_number":"2"}]}
+    }
+  },
+  "patch": {
+    "patch_id": "eco-b_03",
+    "project_id": "qualification",
+    "baseline_digest": "f250dbe934a8018e65175807fd3d9ff5c74e63c237f38f2c91f7d4046f65d33a",
+    "operations": [
+      {
+        "op_type": "add_module_interface",
+        "module_id": "candidate",
+        "interface_type": "qualification coupon",
+        "new_components": [
+          {
+            "refdes": "Y1",
+            "mpn": "ABM8-16.000MHZ-B2-T",
+            "package": "3225-4",
+            "footprint": "3225-4",
+            "pins": {
+              "1": {"pin_number":"1","pin_name":"X1","net":"OSC_IN"},
+              "2": {"pin_number":"2","pin_name":"CASE1","net":"GND"},
+              "3": {"pin_number":"3","pin_name":"X2","net":"OSC_OUT"},
+              "4": {"pin_number":"4","pin_name":"CASE2","net":"GND"}
+            },
+            "pin_map": {"X1":"1","CASE1":"2","X2":"3","CASE2":"4"}
+          }
+        ],
+        "new_nets": [{"name":"OSC_IN"},{"name":"OSC_OUT"}],
+        "evidence_ids": ["table-bound"]
+      }
+    ]
+  },
+  "claims": [
+    {
+      "claim_id": "qualify-freq_stability_ppm",
+      "mpn": "ABM8-16.000MHZ-B2-T",
+      "parameter": "freq_stability_ppm",
+      "required_qualifier": "MAX",
+      "limit_value": 30,
+      "comparator": "<=",
+      "required_conditions": {"temp_c":[-40,85]},
+      "unit": "ppm",
+      "target_refdes": "Y1"
+    }
+  ],
+  "evidence_bundles": [
+    {
+      "bundle_id": "source-b_03",
+      "mpn": "ABM8-16.000MHZ-B2-T",
+      "parameters": [
+        {
+          "evidence_id": "table-bound",
+          "mpn": "ABM8-16.000MHZ-B2-T",
+          "parameter": "freq_stability_ppm",
+          "value": 30,
+          "unit": "ppm",
+          "qualifier": "MAX",
+          "guarantee_class": "GUARANTEED",
+          "conditions": {"temp_c":25},
+          "provenance": {
+            "doc_sha256": "c4b6425ecff734d48980ad1b2087e2e009d7156bbac66a5893f1af5e8442f433",
+            "revision": "synthetic-r1",
+            "page": 4,
+            "table_id": "Electrical characteristics",
+            "column_path": ["freq_stability_ppm","MAX"],
+            "bbox": [72,144,360,160],
+            "raw_quote": "freq_stability_ppm: 30 ppm",
+            "footnotes": [],
+            "extractor": "synthetic-fixture",
+            "crosscheck": "manually specified test vector"
+          },
+          "footnote_flags": []
+        },
+        {
+          "evidence_id": "typical-curve",
+          "mpn": "ABM8-16.000MHZ-B2-T",
+          "parameter": "freq_stability_ppm",
+          "value": 30,
+          "unit": "ppm",
+          "qualifier": "TYP",
+          "guarantee_class": "TYPICAL_ONLY",
+          "conditions": {"temp_c":[-40,85]},
+          "provenance": {
+            "doc_sha256": "c4b6425ecff734d48980ad1b2087e2e009d7156bbac66a5893f1af5e8442f433",
+            "revision": "synthetic-r1",
+            "page": 9,
+            "table_id": "Typical characteristic curve",
+            "column_path": ["freq_stability_ppm","TYP"],
+            "bbox": [72,144,360,160],
+            "raw_quote": "freq_stability_ppm: 30 ppm",
+            "footnotes": [],
+            "extractor": "synthetic-fixture",
+            "crosscheck": "manually specified test vector"
+          },
+          "footnote_flags": []
+        }
+      ],
+      "package_tables": []
+    }
+  ],
+  "exported_snapshot": {
+    "project_id": "qualification",
+    "exporter": "synthetic cold-reopen",
+    "reopen_count": 1,
+    "board_digest": "429d0b345ef2b126d32ff6844e43b3b2ecafa1feb12296a623bff310f80cf9e4",
+    "bom": [
+      {"refdes":"J1","mpn":"TSW-102-07-G-S"},
+      {"refdes":"Y1","mpn":"ABM8-16.000MHZ-B2-T","package":"3225-4","footprint":"3225-4"}
+    ],
+    "netlist": [
+      {"refdes":"J1","pad_number":"1","net":"VIN"},
+      {"refdes":"J1","pad_number":"2","net":"GND"},
+      {"refdes":"Y1","pad_number":"1","net":"OSC_IN"},
+      {"refdes":"Y1","pad_number":"2","net":"GND"},
+      {"refdes":"Y1","pad_number":"3","net":"OSC_OUT"},
+      {"refdes":"Y1","pad_number":"4","net":"GND"}
+    ]
+  }
+}

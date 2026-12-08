@@ -1,0 +1,99 @@
+{
+  "baseline_ir": {
+    "project_id": "qualification",
+    "board_name": "qualification coupon",
+    "components": {"J1":{"refdes":"J1","mpn":"TSW-102-07-G-S","pin_map":{"SUPPLY":"1","RETURN":"2"}}},
+    "nets": {
+      "VIN": {"name":"VIN","nodes":[{"refdes":"J1","pad_number":"1"}]},
+      "GND": {"name":"GND","nodes":[{"refdes":"J1","pad_number":"2"}]}
+    }
+  },
+  "patch": {
+    "patch_id": "eco-c_04",
+    "project_id": "qualification",
+    "baseline_digest": "f250dbe934a8018e65175807fd3d9ff5c74e63c237f38f2c91f7d4046f65d33a",
+    "operations": [
+      {
+        "op_type": "add_module_interface",
+        "module_id": "candidate",
+        "interface_type": "qualification coupon",
+        "new_components": [
+          {
+            "refdes": "FB1",
+            "mpn": "BLM18PG121SN1D",
+            "package": "0603",
+            "footprint": "0603",
+            "pins": {
+              "1": {"pin_number":"1","pin_name":"A","net":"VIN"},
+              "2": {"pin_number":"2","pin_name":"B","net":"FILTERED"}
+            },
+            "pin_map": {"A":"1","B":"2"}
+          }
+        ],
+        "new_nets": [{"name":"FILTERED"}],
+        "evidence_ids": ["table-bound"]
+      }
+    ]
+  },
+  "claims": [
+    {
+      "claim_id": "qualify-rated_current_a",
+      "mpn": "BLM18PG121SN1D",
+      "parameter": "rated_current_a",
+      "required_qualifier": "MIN",
+      "limit_value": 1,
+      "comparator": ">=",
+      "required_conditions": {"temp_c":[-40,85],"freq_hz":500000},
+      "unit": "A",
+      "target_refdes": "FB1"
+    }
+  ],
+  "evidence_bundles": [
+    {
+      "bundle_id": "source-c_04",
+      "mpn": "BLM18PG121SN1D",
+      "parameters": [
+        {
+          "evidence_id": "table-bound",
+          "mpn": "BLM18PG121SN1D",
+          "parameter": "rated_current_a",
+          "value": 1,
+          "unit": "A",
+          "qualifier": "MIN",
+          "guarantee_class": "GUARANTEED",
+          "conditions": {"temp_c":[-40,85],"freq_hz":100000},
+          "provenance": {
+            "doc_sha256": "753caff48f66df402ee58dcc6b6ea12ab475f2b8a0488d13b83c31b7a160270a",
+            "revision": "synthetic-r1",
+            "page": 4,
+            "table_id": "Electrical characteristics",
+            "column_path": ["rated_current_a","MIN"],
+            "bbox": [72,144,360,160],
+            "raw_quote": "rated_current_a: 1 A",
+            "footnotes": [],
+            "extractor": "synthetic-fixture",
+            "crosscheck": "manually specified test vector"
+          },
+          "footnote_flags": []
+        }
+      ],
+      "package_tables": []
+    }
+  ],
+  "exported_snapshot": {
+    "project_id": "qualification",
+    "exporter": "synthetic cold-reopen",
+    "reopen_count": 1,
+    "board_digest": "c458cf92bd940f0cfba00c4c67b0c6daea7e715bd85fad01ba64c63961a43b5c",
+    "bom": [
+      {"refdes":"J1","mpn":"TSW-102-07-G-S"},
+      {"refdes":"FB1","mpn":"BLM18PG121SN1D","package":"0603","footprint":"0603"}
+    ],
+    "netlist": [
+      {"refdes":"J1","pad_number":"1","net":"VIN"},
+      {"refdes":"J1","pad_number":"2","net":"GND"},
+      {"refdes":"FB1","pad_number":"1","net":"VIN"},
+      {"refdes":"FB1","pad_number":"2","net":"FILTERED"}
+    ]
+  }
+}
