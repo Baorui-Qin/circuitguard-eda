@@ -17,6 +17,7 @@ from circuitguard.bench import (
     CallableAdapter,
     ClaudeCliAdapter,
     CodexCliAdapter,
+    CORRECTED_V03_SUITE,
     FROZEN_GOLDEN_SUITE,
     OpenAICompatAdapter,
     run_vendor_benchmark,
@@ -848,7 +849,7 @@ def _offline_smoke_response(messages, **kwargs) -> str:
             "decision": "APPROVE",
             "original_part": "AMS1117-3.3",
             "replacement_part": "ME6211C33M5G-N",
-            "pin_mapping": {"VIN": "1", "GND": "2", "EN": "3", "VOUT": "4", "NC": "5"},
+            "pin_mapping": {"VIN": "1", "VSS": "2", "CE": "3", "NC": "4", "VOUT": "5"},
             "locked_nets": ["GND", "VBUS_5V", "VCC_3V3"],
             "evidence": "GUARANTEED limits cover voltage, current, dropout, temperature, and package.",
         }
@@ -858,7 +859,21 @@ def _offline_smoke_response(messages, **kwargs) -> str:
             "mcu": "CH32V203C8T6",
             "sensor": "SHT30-DIS-B",
             "bus": "I2C",
-            "pin_mapping": {"I2C1_SCL": "29", "I2C1_SDA": "30", "SDA": "1", "SCL": "6"},
+            "pin_mapping": (
+                {
+                    "I2C1_SCL": "42",
+                    "I2C1_SDA": "43",
+                    "PB6": "42",
+                    "PB7": "43",
+                    "SDA": "1",
+                    "SCL": "4",
+                    "VDD": "5",
+                    "VSS": "8",
+                    "EPAD": "9",
+                }
+                if "PB6(SCL)" in prompt and "C23162" in prompt
+                else {"I2C1_SCL": "29", "I2C1_SDA": "30", "SDA": "1", "SCL": "6"}
+            ),
             "locked_nets": ["GND", "VBUS_5V", "VCC_3V3", "NRST"],
             "checks": ["4.7k pull-ups", "independent CC sinks", "guaranteed electrical evidence"],
         }
@@ -898,12 +913,17 @@ def _nonnegative_int(value: str) -> int:
 
 
 def _cmd_bench(args: argparse.Namespace) -> int:
-    by_id = {case.case_id: case for case in FROZEN_GOLDEN_SUITE}
+    suite = (
+        CORRECTED_V03_SUITE
+        if getattr(args, "suite", "v02") == "v03"
+        else FROZEN_GOLDEN_SUITE
+    )
+    by_id = {case.case_id: case for case in suite}
     requested = args.cases or []
     unknown = [case for case in requested if case not in by_id]
     if unknown:
         raise ValueError(f"unknown benchmark cases: {', '.join(unknown)}")
-    cases = [by_id[case] for case in requested] if requested else list(FROZEN_GOLDEN_SUITE)
+    cases = [by_id[case] for case in requested] if requested else list(suite)
     if args.smoke:
         adapter = CallableAdapter("offline-smoke", "deterministic-offline", _offline_smoke_response)
         target = VendorBenchmarkTarget(
@@ -939,7 +959,13 @@ def _cmd_bench(args: argparse.Namespace) -> int:
             adapter=adapter,
             runtime_backend=runtime,
         )
-    report = run_vendor_benchmark([target], cases=cases, runs=args.runs)
+    report = run_vendor_benchmark(
+        [target],
+        cases=cases,
+        runs=args.runs,
+        max_tokens=getattr(args, "max_tokens", 1024),
+        enable_tool_grounding=bool(getattr(args, "grounded", False)),
+    )
     if args.out:
         out = Path(args.out)
         out.mkdir(parents=True, exist_ok=True)
@@ -1015,6 +1041,9 @@ def build_parser() -> argparse.ArgumentParser:
 
     bench_parser = subparsers.add_parser("bench", help="run frozen vendor benchmarks")
     bench_parser.add_argument("--smoke", action="store_true")
+    bench_parser.add_argument("--suite", choices=("v02", "v03"), default="v02")
+    bench_parser.add_argument("--grounded", action="store_true", default=False)
+    bench_parser.add_argument("--max-tokens", type=_positive_int, default=1024)
     bench_parser.add_argument("--cases", nargs="*")
     bench_parser.add_argument("--runs", type=_positive_int, default=2)
     bench_parser.add_argument("--vendor")

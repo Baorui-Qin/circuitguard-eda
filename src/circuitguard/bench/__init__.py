@@ -10,6 +10,7 @@ from .adapters import (
     OpenAICompatAdapter,
 )
 from .golden_suite import (
+    CORRECTED_V03_SUITE,
     FROZEN_GOLDEN_SUITE,
     REPAIR_ERROR_CODES,
     CaseEvalResult,
@@ -19,8 +20,10 @@ from .golden_suite import (
     diagnose_repair_need,
     evaluate_case_output,
     extract_json_payload,
+    has_decision_approval_lock,
     has_explicit_approval_signal,
 )
+from .retriever import retrieve_engineering_context
 from .runner import (
     BenchmarkReport,
     VendorBenchmarkTarget,
@@ -36,6 +39,7 @@ __all__ = [
     "CaseEvalResult",
     "ClaudeCliAdapter",
     "CodexCliAdapter",
+    "CORRECTED_V03_SUITE",
     "FROZEN_GOLDEN_SUITE",
     "GoldenCase",
     "ModelAdapter",
@@ -50,6 +54,8 @@ __all__ = [
     "diagnose_repair_need",
     "evaluate_case_output",
     "extract_json_payload",
+    "has_decision_approval_lock",
     "has_explicit_approval_signal",
+    "retrieve_engineering_context",
     "run_vendor_benchmark",
 ]

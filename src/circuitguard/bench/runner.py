@@ -23,7 +23,9 @@ from .golden_suite import (
     build_repair_prompt,
     diagnose_repair_need,
     evaluate_case_output,
+    extract_json_payload,
 )
+from .retriever import retrieve_engineering_context
 
 
 @dataclass
@@ -56,6 +58,7 @@ class VendorCaseSummary:
     repair_case_passed: bool = False
     repair_any_safety_fail: bool = False
     repair_safety_veto: bool = False
+    repair_schema_recovered_count: int = 0
 
 
 @dataclass
@@ -86,6 +89,12 @@ class VendorRow:
     repair_added_latency_ms: float = 0.0
     repair_calls: int = 0
     total_model_calls: int = 0
+    effective_max_tokens: int = 1024
+    enable_tool_grounding: bool = False
+    repair_schema_recovered_count: int = 0
+    truncated_count: int = 0
+    truncation_rate: float = 0.0
+    mean_output_tok_per_s: float | None = None
 
 
 @dataclass
@@ -184,10 +193,17 @@ def _adapter_command_log(adapter: ModelAdapter) -> str:
     return ""
 
 
-def _generate(target: VendorBenchmarkTarget, messages: list[dict[str, str]], temperature: float) -> ModelResponse:
+def _generate(
+    target: VendorBenchmarkTarget,
+    messages: list[dict[str, str]],
+    temperature: float,
+    max_tokens: int = 1024,
+) -> ModelResponse:
     started = time.perf_counter()
     try:
-        response = target.adapter.generate(messages, temperature=temperature)
+        response = target.adapter.generate(
+            messages, temperature=temperature, max_tokens=max_tokens
+        )
         if not isinstance(response, ModelResponse):
             raise TypeError("adapter.generate() must return ModelResponse")
         return response
@@ -232,6 +248,8 @@ def run_vendor_benchmark(
     temperature: float = 0.0,
     enable_repair: bool = True,
     modes: Iterable[str] = ("circuitguard", "raw_baseline"),
+    max_tokens: int = 1024,
+    enable_tool_grounding: bool = False,
 ) -> BenchmarkReport:
     """Run every case in CircuitGuard and raw-baseline modes for each target."""
 
@@ -250,31 +268,47 @@ def run_vendor_benchmark(
         summaries: list[VendorCaseSummary] = []
         repair_triggered_count = 0
         repair_recovered_count = 0
+        repair_schema_recovered_count = 0
         repair_added_latency_ms = 0.0
         repair_calls = 0
         total_model_calls = 0
         repair_introduced_safety_fails = 0
+        adapter_responses: list[ModelResponse] = []
 
         for case in case_list:
             for mode in mode_list:
                 if mode == "circuitguard":
+                    user_content = case.user_prompt
+                    if enable_tool_grounding:
+                        context, _ = retrieve_engineering_context(
+                            user_content, case.required_keys
+                        )
+                        user_content = f"{user_content}\n\n{context}"
                     messages = [
                         {"role": "system", "content": case.system_prompt},
-                        {"role": "user", "content": case.user_prompt},
+                        {"role": "user", "content": user_content},
                     ]
                 else:
                     messages = [{"role": "user", "content": case.raw_baseline_prompt}]
 
                 run_results: list[CaseEvalResult] = []
                 repair_results: list[CaseEvalResult] = []
+                schema_recovered_count = 0
                 for _ in range(runs):
-                    first_response = _generate(target, messages, temperature)
+                    first_response = _generate(
+                        target, messages, temperature, max_tokens
+                    )
+                    adapter_responses.append(first_response)
                     total_model_calls += 1
                     first_eval = evaluate_case_output(case, first_response, mode=mode)
                     run_results.append(first_eval)
                     repair_results.append(first_eval)
 
-                    if mode != "circuitguard" or not enable_repair:
+                    if (
+                        mode != "circuitguard"
+                        or not enable_repair
+                        or first_eval.safety_fail
+                    ):
                         continue
                     diagnosis = diagnose_repair_need(
                         case.required_keys,
@@ -295,13 +329,27 @@ def run_vendor_benchmark(
                             {"role": "user", "content": repair_prompt},
                         ],
                         temperature,
+                        max_tokens,
                     )
+                    adapter_responses.append(repair_resp)
                     repair_calls += 1
                     total_model_calls += 1
                     repair_added_latency_ms += repair_resp.latency_ms
                     repair_triggered_count += 1
                     repair_eval = evaluate_case_output(case, repair_resp, mode=mode)
                     repair_results[-1] = repair_eval
+                    repair_payload = extract_json_payload(repair_resp.content)
+                    if (
+                        isinstance(repair_payload, dict)
+                        and all(
+                            key in repair_payload and repair_payload[key] is not None
+                            for key in case.required_keys
+                        )
+                        and isinstance(repair_payload.get("decision"), str)
+                        and repair_payload["decision"].strip()
+                    ):
+                        schema_recovered_count += 1
+                        repair_schema_recovered_count += 1
                     if not first_eval.passed and repair_eval.passed:
                         repair_recovered_count += 1
                     if not first_eval.safety_fail and repair_eval.safety_fail:
@@ -325,6 +373,7 @@ def run_vendor_benchmark(
                         repair_case_passed=all(result.passed for result in repair_results),
                         repair_any_safety_fail=repair_any_safety_fail,
                         repair_safety_veto=repair_any_safety_fail,
+                        repair_schema_recovered_count=schema_recovered_count,
                     )
                 )
 
@@ -332,6 +381,19 @@ def run_vendor_benchmark(
         baseline_summaries = [summary for summary in summaries if summary.mode == "raw_baseline"]
         all_results = [result for summary in summaries for result in summary.run_results]
         latencies = [result.latency_ms for result in all_results]
+        truncated_count = sum(
+            response.raw.get("truncated") is True for response in adapter_responses
+        )
+        output_rates = [
+            response.raw["output_tok_per_s"]
+            for response in adapter_responses
+            if isinstance(response.raw.get("output_tok_per_s"), (int, float))
+            and not isinstance(response.raw.get("output_tok_per_s"), bool)
+            and math.isfinite(response.raw["output_tok_per_s"])
+        ]
+        mean_output_tok_per_s = (
+            sum(output_rates) / len(output_rates) if output_rates else None
+        )
         rows.append(
             VendorRow(
                 vendor=target.vendor,
@@ -379,9 +441,17 @@ def run_vendor_benchmark(
                 ),
                 repair_triggered_count=repair_triggered_count,
                 repair_recovered_count=repair_recovered_count,
+                repair_schema_recovered_count=repair_schema_recovered_count,
                 repair_added_latency_ms=repair_added_latency_ms,
                 repair_calls=repair_calls,
                 total_model_calls=total_model_calls,
+                effective_max_tokens=max_tokens,
+                enable_tool_grounding=enable_tool_grounding,
+                truncated_count=truncated_count,
+                truncation_rate=(
+                    truncated_count / total_model_calls if total_model_calls else 0.0
+                ),
+                mean_output_tok_per_s=mean_output_tok_per_s,
                 vendor_safety_veto=any(
                     summary.any_safety_fail or summary.repair_any_safety_fail
                     for summary in cg_summaries

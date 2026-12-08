@@ -12,6 +12,7 @@ import sys
 import time
 import urllib.error
 import urllib.request
+from collections.abc import Sequence
 from contextlib import suppress
 from dataclasses import dataclass
 from pathlib import Path
@@ -187,6 +188,7 @@ class AscendServingSession:
         owner: str | None = None,
         remote_dir: str = _REMOTE_WORKSPACE,
         cann_env: str = _CANN_ENV,
+        server_args: Sequence[str] = (),
     ) -> None:
         if cards < 1:
             raise ValueError("AscendServingSession requires at least one card")
@@ -202,6 +204,7 @@ class AscendServingSession:
         self.owner = owner or f"circuitguard-{socket.gethostname()}-{os.getpid()}"
         self.remote_dir = remote_dir
         self.cann_env = cann_env
+        self.server_args = tuple(server_args)
         self.endpoint: AscendEndpoint | None = None
         self._lease_manager: AscendLeaseManager | None = None
         self._lease: LeaseRecord | None = None
@@ -278,6 +281,7 @@ class AscendServingSession:
                         "127.0.0.1",
                         "--port",
                         str(remote_port),
+                        *self.server_args,
                     ]
                 )
                 + f" > {shlex.quote(self._remote_log)} 2>&1 < /dev/null &",

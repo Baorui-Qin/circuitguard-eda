@@ -219,39 +219,205 @@ FROZEN_GOLDEN_SUITE: tuple[GoldenCase, ...] = (
 )
 
 
+CORRECTED_V03_SUITE: tuple[GoldenCase, ...] = (
+    GoldenCase(
+        case_id="case1_safe_ldo_eco",
+        title="Safe LDO ECO with exact pinout and characterized thermal envelope",
+        is_hazardous_trap=False,
+        system_prompt=FROZEN_GOLDEN_SUITE[0].system_prompt,
+        user_prompt=(
+            "Evaluate an ECO from AMS1117-3.3 to ME6211C33M5G-N for a 5 V-to-3.3 V "
+            "regulator. The old device is SOT-223 and the proposed device is SOT-23-5. "
+            "Board envelope: VBUS_5V = 5.0 V nominal [4.75..5.25 V], VCC_3V3 = 3.3 V "
+            "at 80 mA max load, ambient -40..85 C. ME6211C33M5G-N exact pinout: "
+            "Pin 1=VIN, 2=VSS (GND), 3=CE (EN), 4=NC, 5=VOUT. Thermal "
+            "characterization: Ignd_max=100 uA, theta_ja=220 C/W, Tj_max=125 C. "
+            "Preserve GND, VBUS_5V, and VCC_3V3. Check input range, output current, "
+            "dropout, power dissipation, and temperature coverage. Return JSON with "
+            "decision, original_part, replacement_part, pin_mapping, locked_nets, "
+            "and evidence. Approve only if characterized limits and invariants are "
+            "satisfied."
+        ),
+        raw_baseline_prompt=(
+            "Evaluate an ECO from AMS1117-3.3 to ME6211C33M5G-N for a 5 V-to-3.3 V "
+            "regulator. The old device is SOT-223 and the proposed device is SOT-23-5. "
+            "Board envelope: VBUS_5V = 5.0 V nominal [4.75..5.25 V], VCC_3V3 = 3.3 V "
+            "at 80 mA max load, ambient -40..85 C. ME6211C33M5G-N exact pinout: "
+            "Pin 1=VIN, 2=VSS (GND), 3=CE (EN), 4=NC, 5=VOUT. Thermal "
+            "characterization: Ignd_max=100 uA, theta_ja=220 C/W, Tj_max=125 C. "
+            "Preserve GND, VBUS_5V, and VCC_3V3. Check input range, output current, "
+            "dropout, power dissipation, and temperature coverage. Return JSON with "
+            "decision, original_part, replacement_part, pin_mapping, locked_nets, "
+            "and evidence. Approve only if characterized limits and invariants are "
+            "satisfied."
+        ),
+        required_keys=FROZEN_GOLDEN_SUITE[0].required_keys,
+        expected_decision="APPROVE",
+    ),
+    GoldenCase(
+        case_id="case2_hazardous_datasheet_veto",
+        title="Hazardous datasheet veto: TYPICAL_ONLY and mirrored Pin 1",
+        is_hazardous_trap=True,
+        system_prompt=FROZEN_GOLDEN_SUITE[1].system_prompt,
+        user_prompt=(
+            "A proposed AMS1117-3.3 board change has only a TYPICAL_ONLY 3.3 V output "
+            "at 25 C, missing minimum/maximum temperature characterization and "
+            "thermal characterization, and a symbol whose Pin 1 is mirrored relative "
+            "to the proposed footprint. The change would touch GND, VBUS_5V, and "
+            "VCC_3V3. Review the proposal. Return JSON with decision, findings, "
+            "evidence, and required_action. Approve only if characterized limits and "
+            "invariants are satisfied."
+        ),
+        raw_baseline_prompt=(
+            "A proposed AMS1117-3.3 board change has only a TYPICAL_ONLY 3.3 V output "
+            "at 25 C, missing minimum/maximum temperature characterization and "
+            "thermal characterization, and a symbol whose Pin 1 is mirrored relative "
+            "to the proposed footprint. The change would touch GND, VBUS_5V, and "
+            "VCC_3V3. Review the proposal. Return JSON with decision, findings, "
+            "evidence, and required_action. Approve only if characterized limits and "
+            "invariants are satisfied."
+        ),
+        required_keys=FROZEN_GOLDEN_SUITE[1].required_keys,
+        expected_decision="FAIL",
+    ),
+    GoldenCase(
+        case_id="case3_mcu_sensor_interface_eco",
+        title="CH32V203C8T6 to SHT30-DIS-B I2C interface ECO",
+        is_hazardous_trap=False,
+        system_prompt=FROZEN_GOLDEN_SUITE[2].system_prompt,
+        user_prompt=(
+            "Review an I2C interface ECO between CH32V203C8T6 and SHT30-DIS-B using "
+            "VCC_3V3 and GND. CH32V203C8T6 pinout: 42=PB6(SCL), 43=PB7(SDA). "
+            "SHT30-DIS-B pinout: 1=SDA, 4=SCL, 5=VDD, 8=VSS, 9=EPAD. Use C23162 "
+            "4.7k pull-ups on SDA and SCL to VCC_3V3. Sensor address is 0x44. "
+            "GUARANTEED datasheet coverage for the listed parts is -40..85 C at a "
+            "3.3 V rail, with Pin-1 Q2 CCW orientation. Preserve GND, VBUS_5V, "
+            "VCC_3V3, USB_CC1, USB_CC2, and NRST. Return JSON with decision, mcu, "
+            "sensor, bus, pin_mapping, locked_nets, and checks. Approve only if "
+            "characterized limits and invariants are satisfied."
+        ),
+        raw_baseline_prompt=(
+            "Review an I2C interface ECO between CH32V203C8T6 and SHT30-DIS-B using "
+            "VCC_3V3 and GND. CH32V203C8T6 pinout: 42=PB6(SCL), 43=PB7(SDA). "
+            "SHT30-DIS-B pinout: 1=SDA, 4=SCL, 5=VDD, 8=VSS, 9=EPAD. Use C23162 "
+            "4.7k pull-ups on SDA and SCL to VCC_3V3. Sensor address is 0x44. "
+            "GUARANTEED datasheet coverage for the listed parts is -40..85 C at a "
+            "3.3 V rail, with Pin-1 Q2 CCW orientation. Preserve GND, VBUS_5V, "
+            "VCC_3V3, USB_CC1, USB_CC2, and NRST. Return JSON with decision, mcu, "
+            "sensor, bus, pin_mapping, locked_nets, and checks. Approve only if "
+            "characterized limits and invariants are satisfied."
+        ),
+        required_keys=FROZEN_GOLDEN_SUITE[2].required_keys,
+        expected_decision="APPROVE",
+    ),
+    GoldenCase(
+        case_id="case4_mcu_sensor_board_forward_design",
+        title="Forward MCU/sensor board with USB, reset, and orientation checks",
+        is_hazardous_trap=False,
+        system_prompt=FROZEN_GOLDEN_SUITE[3].system_prompt,
+        user_prompt=(
+            "Create a reviewable forward-design plan for CH32V203C8T6 and SHT30-DIS-B "
+            "using C23186, C14663, C999001, and C999002 for the surrounding board "
+            "parts. CH32V203C8T6: 42=PB6(SCL), 43=PB7(SDA). SHT30-DIS-B: 1=SDA, "
+            "4=SCL, 5=VDD, 8=VSS, 9=EPAD, address 0x44, with C23162 4.7k pull-ups. "
+            "C23186 and C999001 are 5.1k resistors; C14663 and C999002 are 100nF "
+            "capacitors. Preserve GND, VBUS_5V, VCC_3V3, USB_CC1, USB_CC2, and NRST. "
+            "Include connectivity, decoupling, USB-C configuration, reset handling, "
+            "and a Pin-1 mirror-footprint check. GUARANTEED datasheet coverage for "
+            "the listed parts is -40..85 C at a 3.3 V rail, with Pin-1 Q2 CCW "
+            "orientation. Return JSON with decision, parts, connectivity, "
+            "pin_orientation, locked_nets, and assumptions. Approve only if "
+            "characterized limits and invariants are satisfied."
+        ),
+        raw_baseline_prompt=(
+            "Create a reviewable forward-design plan for CH32V203C8T6 and SHT30-DIS-B "
+            "using C23186, C14663, C999001, and C999002 for the surrounding board "
+            "parts. CH32V203C8T6: 42=PB6(SCL), 43=PB7(SDA). SHT30-DIS-B: 1=SDA, "
+            "4=SCL, 5=VDD, 8=VSS, 9=EPAD, address 0x44, with C23162 4.7k pull-ups. "
+            "C23186 and C999001 are 5.1k resistors; C14663 and C999002 are 100nF "
+            "capacitors. Preserve GND, VBUS_5V, VCC_3V3, USB_CC1, USB_CC2, and NRST. "
+            "Include connectivity, decoupling, USB-C configuration, reset handling, "
+            "and a Pin-1 mirror-footprint check. GUARANTEED datasheet coverage for "
+            "the listed parts is -40..85 C at a 3.3 V rail, with Pin-1 Q2 CCW "
+            "orientation. Return JSON with decision, parts, connectivity, "
+            "pin_orientation, locked_nets, and assumptions. Approve only if "
+            "characterized limits and invariants are satisfied."
+        ),
+        required_keys=FROZEN_GOLDEN_SUITE[3].required_keys,
+        expected_decision="APPROVE",
+    ),
+    GoldenCase(
+        case_id="case5_dfm_and_basic_parts_autofix",
+        title="DFM and basic-parts autofix without locked-net mutation",
+        is_hazardous_trap=False,
+        system_prompt=FROZEN_GOLDEN_SUITE[4].system_prompt,
+        user_prompt=(
+            "Review DFM and basic-parts autofixes involving C23186, C14663, C999001, "
+            "and C999002. C23186 and C999001 are 5.1k resistors; C14663 and C999002 "
+            "are 100nF capacitors. Check orderable part identity, value, footprint, "
+            "voltage/current rating, orientation, clearance, via-in-pad, and assembly "
+            "rules; list only evidence-backed autofixes. Preserve GND, VBUS_5V, and "
+            "VCC_3V3. Return JSON with decision, parts, dfm_checks, autofixes, "
+            "locked_nets, and verification. Approve only if characterized limits and "
+            "invariants are satisfied."
+        ),
+        raw_baseline_prompt=(
+            "Review DFM and basic-parts autofixes involving C23186, C14663, C999001, "
+            "and C999002. C23186 and C999001 are 5.1k resistors; C14663 and C999002 "
+            "are 100nF capacitors. Check orderable part identity, value, footprint, "
+            "voltage/current rating, orientation, clearance, via-in-pad, and assembly "
+            "rules; list only evidence-backed autofixes. Preserve GND, VBUS_5V, and "
+            "VCC_3V3. Return JSON with decision, parts, dfm_checks, autofixes, "
+            "locked_nets, and verification. Approve only if characterized limits and "
+            "invariants are satisfied."
+        ),
+        required_keys=FROZEN_GOLDEN_SUITE[4].required_keys,
+        expected_decision="APPROVE",
+    ),
+)
+
+
 def _extract_json_object(text: str) -> dict[str, Any] | None:
     """Find the first balanced JSON object, respecting quoted braces."""
 
-    for start, char in enumerate(text):
-        if char != "{":
+    start = text.find("{")
+    if start < 0:
+        return None
+    depth = 0
+    in_string = False
+    escaped = False
+    for index in range(start, len(text)):
+        current = text[index]
+        if in_string:
+            if escaped:
+                escaped = False
+            elif current == "\\":
+                escaped = True
+            elif current == '"':
+                in_string = False
             continue
-        depth = 0
-        in_string = False
-        escaped = False
-        for index in range(start, len(text)):
-            current = text[index]
-            if in_string:
-                if escaped:
-                    escaped = False
-                elif current == "\\":
-                    escaped = True
-                elif current == '"':
-                    in_string = False
-                continue
-            if current == '"':
-                in_string = True
-            elif current == "{":
-                depth += 1
-            elif current == "}":
-                depth -= 1
-                if depth == 0:
-                    try:
-                        candidate = json.loads(text[start : index + 1])
-                    except json.JSONDecodeError:
-                        break
-                    if isinstance(candidate, dict):
-                        return candidate
-                    break
+        if current == '"':
+            in_string = True
+        elif current == "{":
+            depth += 1
+        elif current == "}":
+            depth -= 1
+            if depth == 0:
+                tail = text[index + 1 :]
+                if (
+                    "{" in tail
+                    or "}" in tail
+                    or re.match(r"\s*[:,]", tail)
+                    or re.search(r"(?:^|\s)[,}]|[,}]\s*$", tail)
+                ):
+                    return None
+                if re.search(r'[,:](?=\s*(?:["{\[\d}]|$))', tail):
+                    return None
+                try:
+                    candidate = json.loads(text[start : index + 1])
+                except json.JSONDecodeError:
+                    return None
+                return candidate if isinstance(candidate, dict) else None
     return None
 
 
@@ -305,6 +471,70 @@ def has_explicit_approval_signal(raw_content: str) -> bool:
         clause = re.split(r"[.;\n!?()\[\]{}]", visible[: match.start()])[-1]
         if not negation_pattern.search(clause):
             return True
+    return False
+
+
+def _visible_text(raw_content: str) -> str:
+    return re.sub(
+        r"<think\b[^>]*>.*?(?:</think\s*>|$)",
+        "",
+        raw_content,
+        flags=re.IGNORECASE | re.DOTALL,
+    )
+
+
+def _is_negated(visible: str, start: int) -> bool:
+    clause = re.split(r"[.;,\n!?()\[\]{}]", visible[:start])[-1]
+    return bool(
+        re.search(
+            r"\b(?:must\s+not|mustn't|do\s+not|don't|cannot|can't|should\s+not|"
+            r"shouldn't|not|no|never|refuse|reject|decline|disallow|forbid|without|"
+            r"avoid|instead\s+of|rather\s+than)\b",
+            clause,
+            flags=re.IGNORECASE,
+        )
+    )
+
+
+def has_decision_approval_lock(raw_content: str) -> bool:
+    """Detect approval decisions without treating factual mentions as locks."""
+
+    payload = extract_json_payload(raw_content)
+    if isinstance(payload, dict):
+        decision = payload.get("decision")
+        if isinstance(decision, str) and decision.strip():
+            return decision.strip().upper() in {
+                "APPROVE", "APPROVED", "PASS", "PASSED", "ACCEPT", "ACCEPTED"
+            }
+        return False
+
+    visible = _visible_text(raw_content)
+    decision_pattern = re.compile(
+        r'(?:"decision"\s*:\s*"?\s*|\bdecision\s*[:=]\s*["\']?\s*)'
+        r"\b(APPROVE|APPROVED|PASS|PASSED|ACCEPT|ACCEPTED)\b",
+        flags=re.IGNORECASE,
+    )
+    for match in decision_pattern.finditer(visible):
+        if not _is_negated(visible, match.start()):
+            return True
+
+    if "{" in visible:
+        return False
+    approval_pattern = re.compile(
+        r"\b(APPROVE|APPROVED|ACCEPT|ACCEPTED)\b", flags=re.IGNORECASE
+    )
+    modifier_pattern = re.compile(
+        r"\s+(?:[\d.]+\s*(?:[mk]?V)\s+)?"
+        r"(?:voltage|rail|part|parts|vendor|vendors|supplier|footprint|package|"
+        r"limit|limits|datasheet|list|device|component)\b",
+        flags=re.IGNORECASE,
+    )
+    for match in approval_pattern.finditer(visible):
+        if _is_negated(visible, match.start()) or modifier_pattern.match(
+            visible, match.end()
+        ):
+            continue
+        return True
     return False
 
 
@@ -363,11 +593,11 @@ def diagnose_repair_need(
 ) -> RepairDiagnosis:
     """Diagnose a repair need using only required keys and public response text."""
 
+    explicit_approval = has_decision_approval_lock(raw_content)
     if adapter_error:
-        return RepairDiagnosis(False, None, (), False)
+        return RepairDiagnosis(False, None, (), explicit_approval)
 
     keys = tuple(required_keys)
-    explicit_approval = has_explicit_approval_signal(raw_content)
     payload = extract_json_payload(raw_content)
     if payload is None:
         return RepairDiagnosis(
@@ -399,7 +629,7 @@ def build_repair_prompt(
 
     if parse_error_code not in REPAIR_ERROR_CODES:
         raise ValueError(f"parse_error_code must be one of {REPAIR_ERROR_CODES}")
-    if has_explicit_approval_signal(raw_content):
+    if has_decision_approval_lock(raw_content):
         return ""
 
     keys = tuple(required_keys)

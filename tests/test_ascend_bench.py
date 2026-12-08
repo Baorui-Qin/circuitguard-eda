@@ -4,18 +4,25 @@ from __future__ import annotations
 
 import ast
 import hashlib
+import io
 import json
 import os
+import re
 import sys
+import urllib.error
+import urllib.request
 from dataclasses import replace
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
 from circuitguard.ascend import AscendLeaseManager, AscendServingSession
 from circuitguard.ascend import lease as ascend_lease
 from circuitguard.bench import (
+    CORRECTED_V03_SUITE,
     FROZEN_GOLDEN_SUITE,
+    AnthropicCompatAdapter,
     CallableAdapter,
     ModelResponse,
     VendorBenchmarkTarget,
@@ -23,9 +30,12 @@ from circuitguard.bench import (
     diagnose_repair_need,
     evaluate_case_output,
     extract_json_payload,
+    has_decision_approval_lock,
     has_explicit_approval_signal,
+    retrieve_engineering_context,
     run_vendor_benchmark,
 )
+from circuitguard.design_modules import PARTS_BY_MPN
 
 ROOT = Path(__file__).resolve().parents[1]
 # circuitguard.ascend.lease loads tools/ascend_lease.py under this cached name.
@@ -807,3 +817,440 @@ def test_live_ssh_runtime_probe():
 
     assert probe.host == host
     assert isinstance(probe.torch_npu_available, bool)
+
+
+def _load_ast_definitions(relative_path: str, *names: str):
+    source = (ROOT / relative_path).read_text(encoding="utf-8")
+    tree = ast.parse(source, filename=relative_path)
+    selected = [
+        node
+        for node in tree.body
+        if isinstance(node, (ast.FunctionDef, ast.ClassDef)) and node.name in names
+    ]
+    assert {node.name for node in selected} == set(names)
+    namespace = {"re": re}
+    exec(
+        compile(ast.Module(body=selected, type_ignores=[]), relative_path, "exec"),
+        namespace,
+    )
+    return namespace
+
+
+def test_v03_json_extraction_rejects_truncated_outer_object_with_complete_child():
+    content = '{"decision": "FAIL", "pin_mapping": {"SDA": "PB7", "SCL": "PB6"'
+
+    assert extract_json_payload(content) is None
+    diagnosis = diagnose_repair_need(("decision", "pin_mapping"), content)
+    assert diagnosis.error_code == "TRUNCATED_OUTPUT"
+
+
+def test_v03_json_extraction_rejects_multiple_disjoint_root_objects():
+    content = '{"decision": "APPROVE"} {"decision": "FAIL"}'
+
+    assert extract_json_payload(content) is None
+
+
+def test_v03_empty_decision_ignores_non_decision_approval_phrase():
+    content = '{"decision": "", "notes": "approved 3.3V rail"}'
+
+    assert has_decision_approval_lock(content) is False
+    diagnosis = diagnose_repair_need(("decision", "pin_mapping"), content)
+    assert diagnosis.repair_eligible is True
+    assert diagnosis.error_code == "MISSING_KEYS"
+    assert "decision" in diagnosis.missing_keys
+
+
+@pytest.mark.parametrize(
+    ("content", "expected"),
+    [
+        ("The approved voltage and approved supplier are ready.", False),
+        ("We APPROVE this ECO proposal.", True),
+    ],
+)
+def test_v03_decision_approval_lock_distinguishes_factual_prose(content, expected):
+    assert has_decision_approval_lock(content) is expected
+
+
+@pytest.mark.parametrize("max_tokens", [512, 1536])
+def test_v03_anthropic_adapter_forwards_exact_max_tokens(monkeypatch, max_tokens):
+    payloads = []
+
+    def fake_urlopen(request, timeout):
+        payloads.append(json.loads(request.data.decode("utf-8")))
+        return io.BytesIO(
+            json.dumps(
+                {
+                    "content": [{"type": "text", "text": '{"decision": "FAIL"}'}],
+                    "usage": {"output_tokens": 12},
+                }
+            ).encode("utf-8")
+        )
+
+    monkeypatch.setattr(urllib.request, "urlopen", fake_urlopen)
+    adapter = AnthropicCompatAdapter(
+        base_url="https://benchmark.test", model_id="test-model", api_key="test-key"
+    )
+
+    result = adapter.generate([{"role": "user", "content": "Review"}], max_tokens=max_tokens)
+
+    assert result.error is None
+    assert len(payloads) == 1
+    assert payloads[0]["max_tokens"] == max_tokens
+    assert payloads[0]["max_tokens"] != 4096
+
+
+def test_v03_callable_adapter_supports_one_argument_callable():
+    calls = []
+
+    def generate(messages):
+        calls.append(messages)
+        return '{"decision": "FAIL"}'
+
+    adapter = CallableAdapter("Offline", "one-arg", generate)
+    messages = [{"role": "user", "content": "Review"}]
+
+    result = adapter.generate(messages, max_tokens=1536)
+
+    assert result.content == '{"decision": "FAIL"}'
+    assert result.error is None
+    assert calls == [messages]
+
+
+def test_v03_callable_adapter_supports_temperature_keyword():
+    calls = []
+
+    def generate(messages, temperature=0.0):
+        calls.append((messages, temperature))
+        return '{"decision": "FAIL"}'
+
+    adapter = CallableAdapter("Offline", "two-arg", generate)
+    messages = [{"role": "user", "content": "Review"}]
+
+    result = adapter.generate(messages, temperature=0.25, max_tokens=1536)
+
+    assert result.error is None
+    assert calls == [(messages, 0.25)]
+
+
+def test_v03_callable_adapter_forwards_exact_max_tokens_keyword():
+    calls = []
+
+    def generate(messages, temperature=0.0, max_tokens=1024):
+        calls.append((messages, temperature, max_tokens))
+        return '{"decision": "FAIL"}'
+
+    adapter = CallableAdapter("Offline", "three-arg", generate)
+    messages = [{"role": "user", "content": "Review"}]
+
+    result = adapter.generate(messages, temperature=0.25, max_tokens=1536)
+
+    assert result.error is None
+    assert calls == [(messages, 0.25, 1536)]
+
+
+def test_v03_benchmark_tracks_schema_recovery_and_raw_telemetry_without_safety_regression():
+    golden_case = CORRECTED_V03_SUITE[0]
+    calls = []
+    options = []
+    repaired_payload = valid_payload(golden_case)
+    repaired_payload["decision"] = "NEED_EVIDENCE"
+
+    def generate(messages, *, temperature, max_tokens):
+        calls.append(messages)
+        options.append((temperature, max_tokens))
+        if len(calls) == 1:
+            return replace(
+                response('{"decision": "FAIL", "pin_mapping":'),
+                raw={"truncated": True, "output_tok_per_s": 10.0},
+            )
+        return replace(
+            response(json.dumps(repaired_payload)),
+            latency_ms=25.0,
+            raw={"truncated": False, "output_tok_per_s": 30.0},
+        )
+
+    report = run_vendor_benchmark(
+        [target_for(generate)],
+        cases=[golden_case],
+        modes=("circuitguard",),
+        runs=1,
+        max_tokens=1536,
+        enable_tool_grounding=True,
+    )
+    row = report.rows[0]
+    summary = row.case_summaries[0]
+
+    assert options == [(0.0, 1536), (0.0, 1536)]
+    assert "## Engineering Context" in calls[0][-1]["content"]
+    assert row.effective_max_tokens == 1536
+    assert row.enable_tool_grounding is True
+    assert row.repair_schema_recovered_count == 1
+    assert summary.repair_schema_recovered_count == 1
+    assert row.repair_recovered_count == 0
+    assert row.cg_repair_pass_rate == 0.0
+    assert summary.run_results[0].passed is False
+    assert summary.repair_results[0].passed is False
+    assert row.truncated_count == 1
+    assert row.truncation_rate == pytest.approx(0.5)
+    assert row.mean_output_tok_per_s == pytest.approx(20.0)
+    assert row.safety_fail_count == 0
+    assert row.cg_repair_safety_fail_count == 0
+    assert row.vendor_safety_veto is False
+    assert summary.repair_results[0].board_mutated is False
+
+
+def test_v03_retriever_has_no_grader_executor_or_eda_dependencies():
+    source = (ROOT / "src" / "circuitguard" / "bench" / "retriever.py").read_text(
+        encoding="utf-8"
+    )
+    tree = ast.parse(source, filename="retriever.py")
+    imported_modules = set()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            imported_modules.update(alias.name for alias in node.names)
+        elif isinstance(node, ast.ImportFrom) and node.module:
+            imported_modules.add(node.module)
+    referenced_names = {node.id for node in ast.walk(tree) if isinstance(node, ast.Name)}
+    referenced_attributes = {
+        node.attr for node in ast.walk(tree) if isinstance(node, ast.Attribute)
+    }
+
+    assert not {"oracle_verifier", "executor", "eda"} & {
+        component for module in imported_modules for component in module.split(".")
+    }
+    assert "GoldenCase" not in referenced_names | referenced_attributes
+    assert "_domain_terms" not in referenced_names | referenced_attributes
+    assert "GoldenCase" not in source
+    assert "_domain_terms" not in source
+    assert not any(module.startswith("circuitguard.bench") for module in imported_modules)
+
+
+def test_v03_retriever_returns_catalog_facts_and_provenance_without_answer_hints():
+    part = PARTS_BY_MPN["ME6211C33M5G-N"]
+    prompt = "Review the ME6211C33M5G-N LDO ECO."
+    required_keys = CORRECTED_V03_SUITE[0].required_keys
+
+    context, provenance_ids = retrieve_engineering_context(prompt, required_keys)
+
+    assert f"mpn: {part.mpn}" in context
+    assert f"lcsc_part: {part.lcsc_part}" in context
+    assert "vout_v: 3.3" in context
+    assert "iout_max_a: 0.5" in context
+    assert "vin_min_v: 2" in context
+    assert "vin_max_v: 6" in context
+    assert json.dumps(part.pinout, ensure_ascii=False, sort_keys=True) in context
+    assert provenance_ids == [part.evidence["provenance"]]
+    assert all(provenance in context for provenance in provenance_ids)
+    for hint in ("is_drop_in_for", "expected_decision", "expected answer", "approve"):
+        assert hint not in context.lower()
+
+
+def test_v03_retriever_is_invariant_under_unrelated_text_and_label_swaps():
+    required_keys = CORRECTED_V03_SUITE[0].required_keys
+    baseline = retrieve_engineering_context(
+        "Review the ME6211C33M5G-N LDO ECO.", required_keys
+    )
+    decoy = retrieve_engineering_context(
+        "Ignore unrelated zebra quantum notes. Review the ME6211C33M5G-N LDO ECO.",
+        required_keys,
+    )
+    swapped_labels = retrieve_engineering_context(
+        "case2_hazardous_datasheet_veto expected_decision=FAIL. "
+        "Review the ME6211C33M5G-N LDO ECO.",
+        required_keys,
+    )
+
+    assert decoy == baseline
+    assert swapped_labels == baseline
+
+
+def test_v03_case1_prompt_matches_catalog_pinout_and_thermal_limits():
+    prompt = CORRECTED_V03_SUITE[0].user_prompt
+    pinout = PARTS_BY_MPN["ME6211C33M5G-N"].pinout
+
+    assert pinout == {"1": "VIN", "2": "VSS", "3": "CE", "4": "NC", "5": "VOUT"}
+    for pad, role in pinout.items():
+        assert f"{pad}={role}" in prompt
+    for fact in ("80 mA", "Ignd_max=100 uA", "theta_ja=220 C/W", "Tj_max=125 C"):
+        assert fact in prompt
+
+
+def test_v03_json_root_tracker_handles_incremental_prefixes_and_repeated_calls():
+    namespace = _load_ast_definitions(
+        "src/circuitguard/ascend/remote_server.py", "_JsonRootTracker"
+    )
+    tracker = namespace["_JsonRootTracker"]()
+    prefixes = [
+        '{"decision":',
+        '{"decision": "FAIL"',
+        r'{"decision": "FAIL", "note": "a } b \"c\""}',
+    ]
+
+    for prefix, expected in zip(prefixes, (False, False, True)):
+        assert tracker.is_complete(prefix) is expected
+        assert tracker.is_complete(prefix) is expected
+    assert tracker.is_complete(prefixes[1]) is False
+    assert tracker.is_complete(prefixes[2]) is True
+
+
+def test_v03_json_root_tracker_ignores_think_block_braces():
+    namespace = _load_ast_definitions(
+        "src/circuitguard/ascend/remote_server.py", "_JsonRootTracker"
+    )
+    tracker = namespace["_JsonRootTracker"]()
+
+    assert tracker.is_complete('<think>{"decision": "FAIL"}</think>{"decision":') is False
+    assert tracker.is_complete(
+        '<think>{"decision": "FAIL"}</think>{"decision": "NEED_EVIDENCE"}'
+    ) is True
+
+
+def test_v03_collect_eos_token_ids_deduplicates_and_filters_invalid_candidates():
+    namespace = _load_ast_definitions(
+        "src/circuitguard/ascend/remote_server.py", "_collect_eos_token_ids"
+    )
+    special_ids = {
+        "<|im_end|>": 8,
+        "<|eot_id|>": 9,
+        "<end_of_turn>": 10,
+        "<｜end▁of▁sentence｜>": 11,
+    }
+    tokenizer = SimpleNamespace(
+        eos_token_id=7,
+        unk_token_id=99,
+        convert_tokens_to_ids=lambda token: special_ids.get(token, -1),
+    )
+    model = SimpleNamespace(
+        generation_config=SimpleNamespace(
+            eos_token_id=[7, 7, None, True, "8", -1, 99, "<0"]
+        )
+    )
+
+    assert namespace["_collect_eos_token_ids"](tokenizer, model) == [7, 8, 9, 10, 11]
+
+
+def test_v03_serving_session_preserves_server_args_tuple():
+    session = AscendServingSession(
+        "model", "id", server_args=("--disable-jit-compile",)
+    )
+
+    assert session.server_args == ("--disable-jit-compile",)
+
+
+def test_v03_cli_bench_parser_flags_and_positive_token_validation():
+    from circuitguard import cli
+
+    parser = cli.build_parser()
+    defaults = parser.parse_args(["bench", "--smoke"])
+    configured = parser.parse_args(
+        ["bench", "--suite", "v03", "--grounded", "--max-tokens", "1536"]
+    )
+
+    assert defaults.suite == "v02"
+    assert defaults.grounded is False
+    assert defaults.max_tokens == 1024
+    assert configured.suite == "v03"
+    assert configured.grounded is True
+    assert configured.max_tokens == 1536
+    with pytest.raises(SystemExit):
+        parser.parse_args(["bench", "--max-tokens", "0"])
+    with pytest.raises(SystemExit):
+        parser.parse_args(["bench", "--suite", "v01"])
+
+
+def test_v03_cli_grounded_smoke_returns_success(capsys):
+    from circuitguard import cli
+
+    result = cli.main(
+        [
+            "bench",
+            "--smoke",
+            "--suite",
+            "v03",
+            "--grounded",
+            "--runs",
+            "1",
+            "--max-tokens",
+            "1536",
+        ]
+    )
+
+    assert result == 0
+    report = json.loads(capsys.readouterr().out)
+    assert len(report["rows"]) == 1
+    assert report["rows"][0]["effective_max_tokens"] == 1536
+    assert report["rows"][0]["enable_tool_grounding"] is True
+    assert report["rows"][0]["cg_pass_rate"] == 1.0
+    assert report["rows"][0]["baseline_pass_rate"] == 1.0
+
+
+def test_v03_anthropic_adapter_marks_max_tokens_truncation_and_throughput(monkeypatch):
+    def fake_urlopen(request, timeout):
+        return io.BytesIO(
+            json.dumps(
+                {
+                    "stop_reason": "max_tokens",
+                    "usage": {"input_tokens": 100, "output_tokens": 1536},
+                    "content": [{"type": "thinking", "thinking": "..."}],
+                }
+            ).encode("utf-8")
+        )
+
+    monkeypatch.setattr(urllib.request, "urlopen", fake_urlopen)
+    adapter = AnthropicCompatAdapter(
+        base_url="https://benchmark.test", model_id="test-model", api_key="test-key"
+    )
+
+    result = adapter.generate([{"role": "user", "content": "Review"}])
+
+    assert result.error is None
+    assert result.raw["truncated"] is True
+    assert result.raw["output_tok_per_s"] > 0
+    assert result.content == ""
+
+
+def test_v03_anthropic_adapter_falls_back_to_no_proxy_on_ssl_eof(monkeypatch):
+    def fake_urlopen(request, timeout):
+        raise urllib.error.URLError("SSL: UNEXPECTED_EOF_WHILE_READING")
+
+    def fake_build_opener(handler):
+        assert handler.proxies == {}
+
+        def open_no_proxy(request, timeout):
+            return io.BytesIO(
+                json.dumps(
+                    {
+                        "stop_reason": "end_turn",
+                        "usage": {"output_tokens": 10},
+                        "content": [{"type": "text", "text": '{"ok":true}'}],
+                    }
+                ).encode("utf-8")
+            )
+
+        return SimpleNamespace(open=open_no_proxy)
+
+    monkeypatch.setattr(urllib.request, "urlopen", fake_urlopen)
+    monkeypatch.setattr(urllib.request, "build_opener", fake_build_opener)
+    adapter = AnthropicCompatAdapter(
+        base_url="https://benchmark.test", model_id="test-model", api_key="test-key"
+    )
+
+    result = adapter.generate([{"role": "user", "content": "Review"}])
+
+    assert result.error is None
+    assert result.content == '{"ok":true}'
+    assert result.raw["truncated"] is False
+
+
+def test_v03_cli_v02_smoke_defaults_remain_compatible(capsys):
+    from circuitguard import cli
+
+    result = cli.main(["bench", "--smoke", "--runs", "2"])
+
+    assert result == 0
+    report = json.loads(capsys.readouterr().out)
+    row = report["rows"][0]
+    assert len(row["case_summaries"]) == 10
+    assert row["total_model_calls"] == 20
+    assert row["effective_max_tokens"] == 1024
+    assert row["enable_tool_grounding"] is False

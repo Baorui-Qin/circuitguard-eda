@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import inspect
 import json
 import os
 import subprocess
@@ -127,6 +128,8 @@ class OpenAICompatAdapter(ModelAdapter):
             choices = decoded.get("choices")
             if not isinstance(choices, list) or not choices or not isinstance(choices[0], dict):
                 raise ValueError("chat-completions response has no choices")
+            if isinstance(choices[0], dict):
+                raw.setdefault("truncated", choices[0].get("finish_reason") == "length")
             message = choices[0].get("message")
             content = message.get("content") if isinstance(message, dict) else None
             if not isinstance(content, str):
@@ -209,7 +212,7 @@ class AnthropicCompatAdapter(ModelAdapter):
                 "model": self.model_id,
                 "system": system,
                 "messages": api_messages,
-                "max_tokens": max(max_tokens, 4096),
+                "max_tokens": max_tokens,
                 "temperature": temperature,
             }
             request = urllib.request.Request(
@@ -228,13 +231,34 @@ class AnthropicCompatAdapter(ModelAdapter):
                 opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
                 response = opener.open(request, timeout=self.timeout_s)
             else:
-                response = urllib.request.urlopen(request, timeout=self.timeout_s)
+                for attempt in range(4):
+                    try:
+                        if attempt == 0:
+                            response = urllib.request.urlopen(request, timeout=self.timeout_s)
+                        else:
+                            opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+                            response = opener.open(request, timeout=self.timeout_s)
+                        break
+                    except urllib.error.HTTPError:
+                        raise
+                    except (urllib.error.URLError, TimeoutError, OSError):
+                        if attempt == 3:
+                            raise
+                        time.sleep(0.5 * (attempt + 1))
             with response as http_response:
                 response_body = http_response.read().decode("utf-8")
             decoded = json.loads(response_body)
             if not isinstance(decoded, dict):
                 raise ValueError("messages response is not a JSON object")
             raw = decoded
+            elapsed_s = max(time.perf_counter() - started, 1e-9)
+            usage_dict = _integer_usage(decoded.get("usage"))
+            raw.setdefault("truncated", decoded.get("stop_reason") == "max_tokens")
+            if usage_dict.get("output_tokens", 0) > 0:
+                raw.setdefault(
+                    "output_tok_per_s",
+                    round(usage_dict["output_tokens"] / elapsed_s, 2),
+                )
             blocks = decoded.get("content")
             if not isinstance(blocks, list):
                 raise ValueError("messages response has no content blocks")
@@ -250,7 +274,7 @@ class AnthropicCompatAdapter(ModelAdapter):
                 latency_ms=(time.perf_counter() - started) * 1000.0,
                 model_id=self.model_id,
                 vendor=self.vendor,
-                usage=_integer_usage(decoded.get("usage")),
+                usage=usage_dict,
                 raw=raw,
             )
         except urllib.error.HTTPError as exc:
@@ -405,11 +429,29 @@ class CallableAdapter(ModelAdapter):
     ) -> ModelResponse:
         started = time.perf_counter()
         try:
-            result = self.fn(
-                messages,
-                temperature=temperature,
-                max_tokens=max_tokens,
-            )
+            options = {"temperature": temperature, "max_tokens": max_tokens}
+            try:
+                parameters = inspect.signature(self.fn).parameters.values()
+            except (ValueError, TypeError):
+                options = {}
+            else:
+                if not any(
+                    parameter.kind == inspect.Parameter.VAR_KEYWORD
+                    for parameter in parameters
+                ):
+                    accepted = {
+                        parameter.name
+                        for parameter in parameters
+                        if parameter.kind
+                        in {
+                            inspect.Parameter.POSITIONAL_OR_KEYWORD,
+                            inspect.Parameter.KEYWORD_ONLY,
+                        }
+                    }
+                    options = {
+                        key: value for key, value in options.items() if key in accepted
+                    }
+            result = self.fn(messages, **options)
             if isinstance(result, ModelResponse):
                 return result
             if isinstance(result, str):
