@@ -158,12 +158,17 @@ def _unused_local_port() -> int:
 
 
 def _ssh(host: str, command: str, *, input_text: str | None = None, timeout: float = 30) -> subprocess.CompletedProcess[str]:
-    result = subprocess.run(
-        ["ssh", "-T", host, command],
-        input=input_text.replace("\r\n", "\n").encode("utf-8") if input_text is not None else None,
-        capture_output=True,
-        timeout=timeout,
-    )
+    for attempt in range(3):
+        result = subprocess.run(
+            ["ssh", "-T", host, command],
+            input=input_text.replace("\r\n", "\n").encode("utf-8") if input_text is not None else None,
+            capture_output=True,
+            timeout=timeout,
+        )
+        if result.returncode != 255:
+            break
+        if attempt < 2:
+            time.sleep(1.0 * (attempt + 1))
     return subprocess.CompletedProcess(
         result.args,
         result.returncode,
@@ -359,6 +364,8 @@ class AscendServingSession:
         try:
             result = _ssh(self.host, f"kill -0 {self._remote_pid} 2>/dev/null", timeout=25)
         except subprocess.TimeoutExpired:
+            return True
+        if result.returncode == 255:
             return True
         if result.returncode not in (0, 1):
             raise LeaseError(f"Cannot check remote server PID: {result.stderr.strip()}")
